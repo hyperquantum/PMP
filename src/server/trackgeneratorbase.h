@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2020-2024, Kevin Andre <hyperquantum@gmail.com>
+    Copyright (C) 2020-2026, Kevin André <hyperquantum@gmail.com>
 
     This file is part of PMP (Party Music Player).
 
@@ -17,8 +17,8 @@
     with PMP.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-#ifndef PMP_TRACKGENERATORBASE_H
-#define PMP_TRACKGENERATORBASE_H
+#ifndef PMP_SERVER_TRACKGENERATORBASE_H
+#define PMP_SERVER_TRACKGENERATORBASE_H
 
 #include "common/audiodata.h"
 #include "common/filehash.h"
@@ -100,6 +100,7 @@ namespace PMP::Server
         };
 
         int totalTrackCountInSource() const;
+        virtual void onTracksSourceExhausted();
 
         quint16 getRandomPermillage();
         QSharedPointer<Candidate> createCandidate();
@@ -146,7 +147,8 @@ namespace PMP::Server
         TrackRepetitionChecker* _repetitionChecker;
         std::mt19937 _randomEngine;
         DynamicModeCriteria _criteria;
-        int _desiredUpcomingTrackCount;
+        int _desiredUpcomingTrackCount { 0 };
+        int _sourceFetchFailureCount { 0 };
     };
 }
 #endif

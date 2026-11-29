@@ -24,13 +24,15 @@ KNOWN PROBLEMS/BUGS
  * scrobbling: "now playing" is triggered by the backoff mechanism after the track is already finished
  * scrobbling: race condition after track finished playing, between history insert and check for something to scrobble
  * connection screen: auto connections not disabled when trying to connect manually (and timing out)
- * server log file size keeps increasing rapidly when no music files are available
+ * server discovery does not always work
+ * music collection pane is not restored with the correct size at startup
 
 
 IDEAS
 
  * server: server executable with (limited) user interface for easy usage on desktop platforms (like Minecraft)
  * server: add option that prevents the server machine from going into sleep mode while there are clients connected
+ * server: add minimum track duration for files to be considered for indexation
  * server: add maximum file size for files to be considered for indexation
  * UI: move server selection, user account creation and authentication to pop-up dialogs
  ** UI: display the title/artist of the track currently playing in the window title of the remote

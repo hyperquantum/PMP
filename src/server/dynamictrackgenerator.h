@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2014-2022, Kevin Andre <hyperquantum@gmail.com>
+    Copyright (C) 2014-2026, Kevin André <hyperquantum@gmail.com>
 
     This file is part of PMP (Party Music Player).
 
@@ -17,8 +17,8 @@
     with PMP.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-#ifndef PMP_DYNAMICTRACKGENERATOR_H
-#define PMP_DYNAMICTRACKGENERATOR_H
+#ifndef PMP_SERVER_DYNAMICTRACKGENERATOR_H
+#define PMP_SERVER_DYNAMICTRACKGENERATOR_H
 
 #include "trackgeneratorbase.h"
 
@@ -42,6 +42,9 @@ namespace PMP::Server
 
         void freezeTemporarily();
 
+    protected:
+        void onTracksSourceExhausted() override;
+
     private Q_SLOTS:
         void upcomingRefillTimerAction();
 
@@ -49,16 +52,20 @@ namespace PMP::Server
         void criteriaChanged() override;
         void desiredUpcomingCountChanged() override;
         void checkIfRefillNeeded();
+        int calculateRefillWaitTimeMilliseconds();
+        void increaseRefillBackoff();
+        void resetRefillBackOff();
 
         int selectionFilterCompare(Candidate const& t1, Candidate const& t2);
         bool satisfiesFilters(Candidate& candidate);
 
         bool satisfiesBasicFilter(Candidate const& candidate) override;
 
+        int _refillBackoffMilliseconds { 0 };
         QQueue<QSharedPointer<Candidate>> _upcoming;
-        bool _enabled;
-        bool _refillPending;
-        bool _temporaryFreeze;
+        bool _enabled { false };
+        bool _refillPending { false };
+        bool _temporaryFreeze { false };
     };
 }
 #endif

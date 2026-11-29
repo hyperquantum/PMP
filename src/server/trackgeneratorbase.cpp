@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2020-2025, Kevin André <hyperquantum@gmail.com>
+    Copyright (C) 2020-2026, Kevin André <hyperquantum@gmail.com>
 
     This file is part of PMP (Party Music Player).
 
@@ -71,7 +71,7 @@ namespace PMP::Server
         if (criteria == _criteria)
             return;
 
-        qDebug() << "criteria changing";
+        qDebug() << "TrackGeneratorBase: criteria changing";
 
         _criteria = criteria;
         criteriaChanged();
@@ -82,7 +82,8 @@ namespace PMP::Server
         if (trackCount == _desiredUpcomingTrackCount)
             return;
 
-        qDebug() << "target size for upcoming tracks list set to" << trackCount;
+        qDebug() << "TrackGeneratorBase: target size for upcoming tracks list set to"
+                 << trackCount;
 
         _desiredUpcomingTrackCount = trackCount;
         desiredUpcomingCountChanged();
@@ -96,8 +97,7 @@ namespace PMP::Server
        _resolver(resolver),
        _history(history),
        _repetitionChecker(repetitionChecker),
-       _randomEngine(Util::getRandomSeed()),
-       _desiredUpcomingTrackCount(0)
+       _randomEngine(Util::getRandomSeed())
     {
         //
     }
@@ -105,6 +105,11 @@ namespace PMP::Server
     int TrackGeneratorBase::totalTrackCountInSource() const
     {
         return _source->totalTrackCount();
+    }
+
+    void TrackGeneratorBase::onTracksSourceExhausted()
+    {
+        qDebug() << "TrackGeneratorBase: tracks source exhausted";
     }
 
     quint16 TrackGeneratorBase::getRandomPermillage()
@@ -115,18 +120,22 @@ namespace PMP::Server
 
     QSharedPointer<TrackGeneratorBase::Candidate> TrackGeneratorBase::createCandidate()
     {
-        auto hash = _source->takeTrack();
+        auto hashOrNull = _source->takeTrack();
 
-        if (hash.isNull())
+        if (hashOrNull == null)
         {
-            qWarning() << "the null hash turned up as a potential candidate";
-            _source->putBackUsedTrack(hash);
-            return nullptr;
+            return nullptr; /* the source came up empty */
         }
+
+        auto hash = hashOrNull.value();
+
+        Q_ASSERT_X(hash.isNull() == false,
+                   "TrackGeneratorBase::createCandidate",
+                   "got null hash as candidate track");
 
         if (!_resolver->haveFileForHash(hash))
         {
-            qDebug() << "cannot use hash" << hash
+            qDebug() << "TrackGeneratorBase: cannot use hash" << hash
                      << "as a candidate because we don't have a file for it";
             _source->putBackUsedTrack(hash);
             return nullptr;
@@ -135,7 +144,7 @@ namespace PMP::Server
         uint id = _resolver->getID(hash);
         if (id <= 0)
         {
-            qDebug() << "cannot use hash" << hash
+            qDebug() << "TrackGeneratorBase: cannot use hash" << hash
                      << "as a candidate because it hasn't been registered";
             _source->putBackUsedTrack(hash);
             return nullptr;
@@ -155,10 +164,14 @@ namespace PMP::Server
                                             bool allOrNothing,
                                             std::function<bool (const Candidate&)> filter)
     {
+        if (trackCount <= 0)
+            return {}; /* return an empty list */
+
         QVector<QSharedPointer<Candidate>> tracks;
         tracks.reserve(trackCount);
 
         int tries = maxAttempts;
+        bool sourceExhausted = false;
 
         while (tries > 0 && tracks.size() < trackCount)
         {
@@ -166,10 +179,32 @@ namespace PMP::Server
 
             auto candidate = createCandidate();
 
+            if (!candidate)
+            {
+                _sourceFetchFailureCount++;
+
+                if (_sourceFetchFailureCount >= totalTrackCountInSource())
+                {
+                    sourceExhausted = true;
+                    _sourceFetchFailureCount = 0;
+                    break;
+                }
+            }
+            else
+            {
+                _sourceFetchFailureCount = 0;
+            }
+
             if (!candidate || !filter(*candidate))
                 continue;
 
             tracks.append(candidate);
+        }
+
+        if (sourceExhausted)
+        {
+            onTracksSourceExhausted();
+            /* don't return immediately, we may need to return a partial result */
         }
 
         if (tracks.size() == trackCount)
@@ -177,7 +212,7 @@ namespace PMP::Server
 
         if (allOrNothing)
         {
-            qDebug() << "ran out of attempts; got" << tracks.size()
+            qDebug() << "TrackGeneratorBase: ran out of attempts; got" << tracks.size()
                      << "out of" << trackCount << "; giving them back to the source";
 
             // ran out of attempts, put everything back for the next attempt
@@ -188,7 +223,7 @@ namespace PMP::Server
         }
         else
         {
-            qDebug() << "ran out of attempts; got" << tracks.size()
+            qDebug() << "TrackGeneratorBase: ran out of attempts; got" << tracks.size()
                      << "out of" << trackCount;
 
             return tracks;
@@ -305,5 +340,4 @@ namespace PMP::Server
 
         return result;
     }
-
 }

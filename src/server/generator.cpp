@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2014-2024, Kevin Andre <hyperquantum@gmail.com>
+    Copyright (C) 2014-2026, Kevin André <hyperquantum@gmail.com>
 
     This file is part of PMP (Party Music Player).
 
@@ -42,28 +42,29 @@ namespace PMP::Server
 
         static const int desiredQueueLength = 10;
         static const int expandCount = 5;
+
+        static const int minimumRefillWaitTimeMilliseconds = 100;
+        static const int fixedGentleRefillWaitTimeBackOff = 10 * 1000; /* 10 seconds */
+        static const int baselineRefillWaitTimeWithBackoffMilliseconds = 300;
+        static const int maximumRefillWaitTimeMilliseconds = 4 * 60 * 1000; /* 4 min. */
     }
 
     Generator::Generator(PlayerQueue* queue, Resolver* resolver, History* history)
      : _randomTracksSource(new RandomTracksSource(this, resolver)),
        _repetitionChecker(new TrackRepetitionChecker(this, queue, history)),
-       _trackGenerator(new DynamicTrackGenerator(this, _randomTracksSource, resolver,
-                                                 history, _repetitionChecker)),
+       _regularTrackGenerator(new DynamicTrackGenerator(this, _randomTracksSource,
+                                                        resolver, history,
+                                                        _repetitionChecker)),
        _waveTrackGenerator(new WaveTrackGenerator(this, _randomTracksSource, resolver,
                                                   history, _repetitionChecker)),
        _queue(queue),
        _resolver(resolver),
-       _history(history),
-       _waveProgress(-1),
-       _waveProgressTotal(0),
-       _enabled(false),
-       _refillPending(false),
-       _waveActive(false)
+       _history(history)
     {
         _criteria.setNoRepetitionSpanSeconds(defaultNoRepetitionSpanSeconds);
         _repetitionChecker->setNoRepetitionSpanSeconds(defaultNoRepetitionSpanSeconds);
 
-        _trackGenerator->setCriteria(_criteria);
+        _regularTrackGenerator->setCriteria(_criteria);
         _waveTrackGenerator->setCriteria(_criteria);
 
         connect(
@@ -149,9 +150,10 @@ namespace PMP::Server
         qDebug() << "Generator enabled";
         _enabled = true;
 
+        resetRefillBackOff();
         setDesiredUpcomingCount();
 
-        _trackGenerator->enable();
+        _regularTrackGenerator->enable();
 
         checkQueueRefillNeeded();
         saveUserPreferences();
@@ -167,7 +169,7 @@ namespace PMP::Server
         qDebug() << "Generator disabled";
         _enabled = false;
 
-        _trackGenerator->disable();
+        _regularTrackGenerator->disable();
         _waveTrackGenerator->terminateWave();
 
         saveUserPreferences();
@@ -198,7 +200,7 @@ namespace PMP::Server
 
         if (!_waveActive)
         {
-            auto tracks = _trackGenerator->getTracks(expandCount - generatedCount);
+            auto tracks = _regularTrackGenerator->getTracks(expandCount - generatedCount);
             generatedCount += tracks.size();
 
             for (auto const& track : std::as_const(tracks))
@@ -276,7 +278,7 @@ namespace PMP::Server
                  << "to" << seconds;
 
         _repetitionChecker->setNoRepetitionSpanSeconds(seconds);
-        _trackGenerator->setCriteria(_criteria);
+        _regularTrackGenerator->setCriteria(_criteria);
         _waveTrackGenerator->setCriteria(_criteria);
 
         saveUserPreferences();
@@ -302,6 +304,8 @@ namespace PMP::Server
 
         if (!_enabled) return;
 
+        //qDebug() << "Generator: checking if the queue needs refilling";
+
         int tracksToGenerate = 0;
         int queueLength = _queue->length();
         if (queueLength < desiredQueueLength)
@@ -309,10 +313,31 @@ namespace PMP::Server
             tracksToGenerate = desiredQueueLength - queueLength;
         }
 
+        if (tracksToGenerate <= 0)
+            return;
+
+        qDebug() << "Generator: need to refill the queue, need to find"
+                 << tracksToGenerate << "tracks to add";
+
         auto tracks =
                 _waveActive
                     ? _waveTrackGenerator->getTracks(tracksToGenerate)
-                    : _trackGenerator->getTracks(tracksToGenerate);
+                    : _regularTrackGenerator->getTracks(tracksToGenerate);
+
+        if (tracks.size() >= tracksToGenerate)
+        {
+            resetRefillBackOff();
+        }
+        else if (tracks.size() == 0)
+        {
+            increaseRefillBackoff();
+        }
+        else /* some tracks generated, but not as many as we need */
+        {
+            setGentleRefillBackoff();
+        }
+
+        qDebug() << "Generator: got" << tracks.size() << "tracks to add to the queue";
 
         for (auto const& track : std::as_const(tracks))
         {
@@ -331,15 +356,53 @@ namespace PMP::Server
         if (tracksNeeded <= 0)
             return;
 
+        auto waitTimeMs = calculateRefillWaitTimeMilliseconds();
+
         _refillPending = true;
-        QTimer::singleShot(100, this, &Generator::queueRefillTimerAction);
+        QTimer::singleShot(waitTimeMs, this, &Generator::queueRefillTimerAction);
+    }
+
+    int Generator::calculateRefillWaitTimeMilliseconds()
+    {
+        return std::max(minimumRefillWaitTimeMilliseconds,
+                        _refillBackoffMilliseconds);
+    }
+
+    void Generator::increaseRefillBackoff()
+    {
+        if (_refillBackoffMilliseconds < baselineRefillWaitTimeWithBackoffMilliseconds)
+        {
+            _refillBackoffMilliseconds = baselineRefillWaitTimeWithBackoffMilliseconds;
+            return;
+        }
+
+        if (_refillBackoffMilliseconds < maximumRefillWaitTimeMilliseconds)
+        {
+            _refillBackoffMilliseconds *= 2;
+
+            _refillBackoffMilliseconds =
+                std::min(
+                    _refillBackoffMilliseconds,
+                    maximumRefillWaitTimeMilliseconds
+                );
+        }
+    }
+
+    void Generator::setGentleRefillBackoff()
+    {
+        _refillBackoffMilliseconds = fixedGentleRefillWaitTimeBackOff;
+    }
+
+    void Generator::resetRefillBackOff()
+    {
+        _refillBackoffMilliseconds = 0;
     }
 
     void Generator::setDesiredUpcomingCount()
     {
         int count = std::max(desiredQueueLength + expandCount, 3 * expandCount);
 
-        _trackGenerator->setDesiredUpcomingCount(count);
+        _regularTrackGenerator->setDesiredUpcomingCount(count);
         _waveTrackGenerator->setDesiredUpcomingCount(count);
     }
 
@@ -370,12 +433,12 @@ namespace PMP::Server
         _randomTracksSource->resetUpcomingTrackNotifications();
 
         /* give us some time to fetch track stats for the new user */
-        _trackGenerator->freezeTemporarily();
+        _regularTrackGenerator->freezeTemporarily();
 
         _repetitionChecker->setUserGeneratingFor(user);
         _repetitionChecker->setNoRepetitionSpanSeconds(
                                                      _criteria.noRepetitionSpanSeconds());
-        _trackGenerator->setCriteria(_criteria);
+        _regularTrackGenerator->setCriteria(_criteria);
         _waveTrackGenerator->setCriteria(_criteria);
 
         if (oldCriteria.noRepetitionSpanSeconds() != _criteria.noRepetitionSpanSeconds())
