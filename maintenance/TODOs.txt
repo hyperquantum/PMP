@@ -24,6 +24,8 @@ KNOWN PROBLEMS/BUGS
  * scrobbling: "now playing" is triggered by the backoff mechanism after the track is already finished
  * scrobbling: race condition after track finished playing, between history insert and check for something to scrobble
  * connection screen: auto connections not disabled when trying to connect manually (and timing out)
+ * server discovery does not always work
+ * music collection pane is not restored with the correct size at startup
 
 
 IDEAS
