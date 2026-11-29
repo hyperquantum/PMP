@@ -45,6 +45,9 @@ namespace PMP::Server
         void waveProgress(int tracksDelivered, int tracksTotal);
         void waveEnded(bool completed);
 
+    protected:
+        void onTracksSourceExhausted() override;
+
     private Q_SLOTS:
         void upcomingRefillTimerAction();
 

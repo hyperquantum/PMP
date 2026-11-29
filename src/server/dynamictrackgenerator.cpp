@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2014-2024, Kevin Andre <hyperquantum@gmail.com>
+    Copyright (C) 2014-2026, Kevin André <hyperquantum@gmail.com>
 
     This file is part of PMP (Party Music Player).
 
@@ -36,16 +36,19 @@ namespace PMP::Server
     {
         static const int selectionFilterTakeCount = 12;
         static const int selectionFilterKeepCount = 6;
+
+        static const int temporaryFreezeTimeMilliseconds = 250;
+
+        static const int minimumRefillWaitTimeMilliseconds = 40;
+        static const int baselineRefillBackoffMilliseconds = 60;
+        static const int maximumRefillBackoffMilliseconds = 60 * 1000; /* 1 minute */
     }
 
     DynamicTrackGenerator::DynamicTrackGenerator(QObject* parent,
                                                  RandomTracksSource* source,
                                                  Resolver* resolver, History* history,
                                                 TrackRepetitionChecker* repetitionChecker)
-     : TrackGeneratorBase(parent, source, resolver, history, repetitionChecker),
-       _enabled(false),
-       _refillPending(false),
-       _temporaryFreeze(false)
+     : TrackGeneratorBase(parent, source, resolver, history, repetitionChecker)
     {
         //
     }
@@ -68,7 +71,7 @@ namespace PMP::Server
 
         checkIfRefillNeeded();
 
-        qDebug() << "returning" << tracks.size() << "tracks";
+        qDebug() << "DynamicTrackGenerator: returning" << tracks.size() << "tracks";
         return tracks;
     }
 
@@ -77,6 +80,8 @@ namespace PMP::Server
         if (_enabled) return;
 
         _enabled = true;
+
+        resetRefillBackOff();
 
         checkIfRefillNeeded();
     }
@@ -93,18 +98,25 @@ namespace PMP::Server
         if (_temporaryFreeze)
             return; // already frozen
 
-        qDebug() << "track generator freezing";
+        qDebug() << "DynamicTrackGenerator: track generator freezing";
         _temporaryFreeze = true;
 
         QTimer::singleShot(
-            250, this,
+            temporaryFreezeTimeMilliseconds, this,
             [this]()
             {
-                qDebug() << "track generator no longer frozen";
+                qDebug() << "DynamicTrackGenerator: track generator no longer frozen";
                 _temporaryFreeze = false;
                 checkIfRefillNeeded();
             }
         );
+    }
+
+    void DynamicTrackGenerator::onTracksSourceExhausted()
+    {
+        qDebug() << "DynamicTrackGenerator: tracks source exhausted";
+
+        increaseRefillBackoff();
     }
 
     void DynamicTrackGenerator::upcomingRefillTimerAction()
@@ -114,10 +126,13 @@ namespace PMP::Server
         if (_temporaryFreeze)
             return; // we'll be back later
 
+        if (_upcoming.size() >= desiredUpcomingCount())
+            return;
+
         int attempts = 3;
         int added = 0;
 
-        while (attempts > 0 && _upcoming.size() < desiredUpcomingCount())
+        do
         {
             attempts--;
 
@@ -140,10 +155,10 @@ namespace PMP::Server
                 _upcoming.append(track);
                 added++;
             }
-        }
+        } while (attempts > 0 && _upcoming.size() < desiredUpcomingCount());
 
-        qDebug() << "upcoming track list: count=" << _upcoming.size()
-                 << "; added=" << added;
+        qDebug() << "DynamicTrackGenerator: upcoming track list: "
+                    "count=" << _upcoming.size() << "; added=" << added;
 
         /* maybe we're not done yet */
         checkIfRefillNeeded();
@@ -157,11 +172,12 @@ namespace PMP::Server
 
         auto newUpcomingSize = _upcoming.size();
 
-        qDebug() << "dynamic mode criteria changed; removed"
+        qDebug() << "DynamicTrackGenerator: dynamic mode criteria changed; removed"
                  << (oldUpcomingSize - newUpcomingSize)
                  << "tracks from the upcoming list,"
                  << newUpcomingSize << "tracks are remaining";
 
+        resetRefillBackOff();
         checkIfRefillNeeded();
     }
 
@@ -174,14 +190,47 @@ namespace PMP::Server
 
     void DynamicTrackGenerator::checkIfRefillNeeded()
     {
-        if (_refillPending)
+        if (!_enabled || _refillPending)
             return;
 
         if (desiredUpcomingCount() <= _upcoming.size())
             return;
 
+        auto waitTimeMs = calculateRefillWaitTimeMilliseconds();
+
         _refillPending = true;
-        QTimer::singleShot(40, this, &DynamicTrackGenerator::upcomingRefillTimerAction);
+        QTimer::singleShot(waitTimeMs, this,
+                           &DynamicTrackGenerator::upcomingRefillTimerAction);
+    }
+
+    int DynamicTrackGenerator::calculateRefillWaitTimeMilliseconds()
+    {
+        return minimumRefillWaitTimeMilliseconds + _refillBackoffMilliseconds;
+    }
+
+    void DynamicTrackGenerator::increaseRefillBackoff()
+    {
+        if (_refillBackoffMilliseconds < baselineRefillBackoffMilliseconds)
+        {
+            _refillBackoffMilliseconds = baselineRefillBackoffMilliseconds;
+            return;
+        }
+
+        if (_refillBackoffMilliseconds < maximumRefillBackoffMilliseconds)
+        {
+            _refillBackoffMilliseconds *= 2;
+
+            _refillBackoffMilliseconds =
+                std::min(
+                    _refillBackoffMilliseconds,
+                    maximumRefillBackoffMilliseconds
+                );
+        }
+    }
+
+    void DynamicTrackGenerator::resetRefillBackOff()
+    {
+        _refillBackoffMilliseconds = 0;
     }
 
     int DynamicTrackGenerator::selectionFilterCompare(const Candidate& t1,
@@ -248,7 +297,7 @@ namespace PMP::Server
         auto scoreThreshold = candidate.randomPermillageNumber() - 100;
         if (userStats.scoreIsLessThanXPermille(scoreThreshold))
         {
-            qDebug() << "rejecting candidate" << id
+            qDebug() << "DynamicTrackGenerator: rejecting candidate" << id
                      << "because it has score" << userStats.score()
                      << "(threshhold:" << scoreThreshold << ")";
             return false;
@@ -268,7 +317,7 @@ namespace PMP::Server
         auto userStats = history().getUserStats(id, criteria().user());
         if (userStats.isNull())
         {
-            qDebug() << "rejecting candidate" << id
+            qDebug() << "DynamicTrackGenerator: rejecting candidate" << id
                      << "because we don't have its user data yet";
             return false;
         }
@@ -281,5 +330,4 @@ namespace PMP::Server
 
         return true;
     }
-
 }

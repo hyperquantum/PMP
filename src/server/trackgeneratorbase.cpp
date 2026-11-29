@@ -97,8 +97,7 @@ namespace PMP::Server
        _resolver(resolver),
        _history(history),
        _repetitionChecker(repetitionChecker),
-       _randomEngine(Util::getRandomSeed()),
-       _desiredUpcomingTrackCount(0)
+       _randomEngine(Util::getRandomSeed())
     {
         //
     }
@@ -106,6 +105,11 @@ namespace PMP::Server
     int TrackGeneratorBase::totalTrackCountInSource() const
     {
         return _source->totalTrackCount();
+    }
+
+    void TrackGeneratorBase::onTracksSourceExhausted()
+    {
+        qDebug() << "TrackGeneratorBase: tracks source exhausted";
     }
 
     quint16 TrackGeneratorBase::getRandomPermillage()
@@ -160,10 +164,14 @@ namespace PMP::Server
                                             bool allOrNothing,
                                             std::function<bool (const Candidate&)> filter)
     {
+        if (trackCount <= 0)
+            return {}; /* return an empty list */
+
         QVector<QSharedPointer<Candidate>> tracks;
         tracks.reserve(trackCount);
 
         int tries = maxAttempts;
+        bool sourceExhausted = false;
 
         while (tries > 0 && tracks.size() < trackCount)
         {
@@ -171,10 +179,32 @@ namespace PMP::Server
 
             auto candidate = createCandidate();
 
+            if (!candidate)
+            {
+                _sourceFetchFailureCount++;
+
+                if (_sourceFetchFailureCount >= totalTrackCountInSource())
+                {
+                    sourceExhausted = true;
+                    _sourceFetchFailureCount = 0;
+                    break;
+                }
+            }
+            else
+            {
+                _sourceFetchFailureCount = 0;
+            }
+
             if (!candidate || !filter(*candidate))
                 continue;
 
             tracks.append(candidate);
+        }
+
+        if (sourceExhausted)
+        {
+            onTracksSourceExhausted();
+            /* don't return immediately, we may need to return a partial result */
         }
 
         if (tracks.size() == trackCount)

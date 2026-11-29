@@ -86,6 +86,10 @@ namespace PMP::Server
 
     private:
         void checkQueueRefillNeeded();
+        int calculateRefillWaitTimeMilliseconds();
+        void increaseRefillBackoff();
+        void setGentleRefillBackoff();
+        void resetRefillBackOff();
         void setDesiredUpcomingCount();
         void loadAndApplyUserPreferences(quint32 user);
         void saveUserPreferences();
@@ -97,12 +101,13 @@ namespace PMP::Server
         PlayerQueue* _queue;
         Resolver* _resolver;
         History* _history;
-        int _waveProgress;
-        int _waveProgressTotal;
+        int _refillBackoffMilliseconds { 0 };
+        int _waveProgress { -1 };
+        int _waveProgressTotal { 0 };
         DynamicModeCriteria _criteria;
-        bool _enabled;
-        bool _refillPending;
-        bool _waveActive;
+        bool _enabled { false };
+        bool _refillPending { false };
+        bool _waveActive { false };
     };
 }
 #endif

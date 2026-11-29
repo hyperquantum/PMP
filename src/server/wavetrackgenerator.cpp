@@ -110,6 +110,11 @@ namespace PMP::Server
         Q_EMIT waveEnded(false);
     }
 
+    void WaveTrackGenerator::onTracksSourceExhausted()
+    {
+        qDebug() << "WaveTrackGenerator: tracks source exhausted";
+    }
+
     void WaveTrackGenerator::upcomingRefillTimerAction()
     {
         if (!_waveActive)
