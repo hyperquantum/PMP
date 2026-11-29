@@ -32,6 +32,7 @@ IDEAS
 
  * server: server executable with (limited) user interface for easy usage on desktop platforms (like Minecraft)
  * server: add option that prevents the server machine from going into sleep mode while there are clients connected
+ * server: add minimum track duration for files to be considered for indexation
  * server: add maximum file size for files to be considered for indexation
  * UI: move server selection, user account creation and authentication to pop-up dialogs
  ** UI: display the title/artist of the track currently playing in the window title of the remote
