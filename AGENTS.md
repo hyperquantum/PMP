@@ -14,3 +14,8 @@ See [README.md](README.md) for general project information, features, architectu
 - Keep changes focused on the requested task. Do not make unrelated refactoring or cleanup changes.
 - Do not introduce backwards-incompatible changes to the client-server protocol without explicitly discussing them first.
 - Preserve existing behaviour unless a change is explicitly required by the task. Do not silently introduce behavioural changes as part of unrelated modifications.
+
+## Additional documentation
+
+- [Client-server Network Communication Protocol](docs/client-server-protocol.md):
+  Protocol design, versioning, and compatibility requirements.
