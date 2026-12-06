@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2014-2021, Kevin Andre <hyperquantum@gmail.com>
+    Copyright (C) 2014-2026, Kevin André <hyperquantum@gmail.com>
 
     This file is part of PMP (Party Music Player).
 
@@ -29,6 +29,11 @@ namespace Ui
     class ConnectionWidget;
 }
 
+namespace PMP::Client
+{
+    class ServerDiscoverer;
+}
+
 namespace PMP
 {
     class ConnectionWidget : public QWidget
@@ -47,9 +52,12 @@ namespace PMP
     private Q_SLOTS:
         void foundServer(QHostAddress address, quint16 port, QUuid id, QString name);
         void connectClicked();
+        void enableDisableWidgets();
 
     private:
         Ui::ConnectionWidget* _ui;
+        Client::ServerDiscoverer* _discoverer { nullptr };
+        bool _connecting { false };
     };
 }
 #endif

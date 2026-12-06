@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2014-2025, Kevin André <hyperquantum@gmail.com>
+    Copyright (C) 2014-2026, Kevin André <hyperquantum@gmail.com>
 
     This file is part of PMP (Party Music Player).
 
@@ -51,26 +51,23 @@ namespace PMP
             this, &ConnectionWidget::connectClicked
         );
 
-        auto discoverer = new ServerDiscoverer(this);
+        _discoverer = new ServerDiscoverer(this);
 
         connect(
-            discoverer, &ServerDiscoverer::canDoScanChanged,
-            this,
-            [this, discoverer]()
-            {
-                _ui->scanButton->setEnabled(discoverer->canDoScan());
-            }
+            _discoverer, &ServerDiscoverer::canDoScanChanged,
+            this, &ConnectionWidget::enableDisableWidgets
         );
         connect(
             _ui->scanButton, &QPushButton::clicked,
-            discoverer, &ServerDiscoverer::scanForServers
+            _discoverer, &ServerDiscoverer::scanForServers
         );
         connect(
-            discoverer, &ServerDiscoverer::foundServer,
+            _discoverer, &ServerDiscoverer::foundServer,
             this, &ConnectionWidget::foundServer
         );
 
-        discoverer->scanForServers();
+        _discoverer->scanForServers();
+        enableDisableWidgets();
     }
 
     ConnectionWidget::~ConnectionWidget()
@@ -80,9 +77,8 @@ namespace PMP
 
     void ConnectionWidget::reenableFields()
     {
-        _ui->serverLineEdit->setEnabled(true);
-        _ui->portLineEdit->setEnabled(true);
-        _ui->connectButton->setEnabled(true);
+        _connecting = false;
+        enableDisableWidgets();
     }
 
     void ConnectionWidget::foundServer(QHostAddress address, quint16 port,
@@ -147,11 +143,19 @@ namespace PMP
         }
         uint portNumber = portString.toUInt();
 
-        _ui->serverLineEdit->setEnabled(false);
-        _ui->portLineEdit->setEnabled(false);
-        _ui->connectButton->setEnabled(false);
+        _connecting = true;
+        enableDisableWidgets();
 
         Q_EMIT doConnect(server, portNumber);
     }
 
+    void ConnectionWidget::enableDisableWidgets()
+    {
+        _ui->serversFoundGroupBox->setEnabled(!_connecting);
+        _ui->scanButton->setEnabled(!_connecting && _discoverer->canDoScan());
+
+        _ui->serverLineEdit->setEnabled(!_connecting);
+        _ui->portLineEdit->setEnabled(!_connecting);
+        _ui->connectButton->setEnabled(!_connecting);
+    }
 }
