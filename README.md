@@ -28,6 +28,7 @@ Contents of this file:
   6. [Caveats / limitations](#6-caveats--limitations)
   7. [Planned features](#7-planned-features--to-dos)
   8. [More information](#8-more-information)
+  9. [Feedback](#9-feedback)
 
 
 ## 1. Features
@@ -247,6 +248,8 @@ Effort is a rough estimate. Priorities can still change.
 | Crossfading                                               | Low      | Large        |
 | ReplayGain support                                        | Low      | Large(?)     |
 
+See also: [maintenance/TODOs.txt](maintenance/TODOs.txt)
+
 
 ## 8. More information
 
@@ -254,9 +257,17 @@ Rudimentary project website:  https://hyperquantum.be/pmp/
 
 GitHub repository:  https://github.com/hyperquantum/PMP
 
-You can contact the developer here:   hyperquantum@gmail.com
-
 [LICENSE]: ./LICENSE
 [license-badge]: https://img.shields.io/badge/License-GPLv3-blue.svg
 
 
+## 9. Feedback
+
+PMP is developed primarily for my own use, but feedback from other users is very welcome.
+If you encounter any problems, have suggestions for improvements, or simply want to share
+your experience with PMP, feel free to contact me by e-mail.
+
+Please understand that PMP is a personal hobby project, and I cannot guarantee a response
+or commit to implementing requested features.
+
+**Contact**: hyperquantum@gmail.com
