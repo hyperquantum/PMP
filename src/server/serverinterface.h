@@ -56,8 +56,8 @@ namespace PMP::Server
     class PlayerQueue;
     class QueueEntry;
     class Scrobbling;
+    class ServerInstance;
     class ServerSettings;
-    class TcpServer;
     class Users;
 
     struct PlayerStateOverview
@@ -74,12 +74,16 @@ namespace PMP::Server
     {
         Q_OBJECT
     public:
-        ServerInterface(ServerSettings* serverSettings, TcpServer* server, Player* player,
-                        Generator* generator, History* history,
+        ServerInterface(ServerSettings* serverSettings,
+                        ServerInstance* serverInstance,
+                        Player* player,
+                        Generator* generator,
+                        History* history,
                         HashIdRegistrar* hashIdRegistrar,
                         HashRelations* hashRelations,
                         Users* users,
-                        DelayedStart* delayedStart, Scrobbling* scrobbling);
+                        DelayedStart* delayedStart,
+                        Scrobbling* scrobbling);
 
         ~ServerInterface();
 
@@ -221,7 +225,7 @@ namespace PMP::Server
         quint32 _userLoggedIn;
         QString _userLoggedInName;
         ServerSettings* _serverSettings;
-        TcpServer* _server;
+        ServerInstance* _serverInstance;
         Player* _player;
         Generator* _generator;
         History* _history;

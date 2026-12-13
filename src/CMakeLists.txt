@@ -111,6 +111,7 @@ set(PMP_CLIENT_HEADERS
 set(PMP_SERVER_SOURCES
     server/analyzer.cpp
     server/audiodevices.cpp
+    server/clientconnectionfactory.cpp
     server/collectionmonitor.cpp
     server/connectedclient.cpp
     server/database.cpp
@@ -138,6 +139,7 @@ set(PMP_SERVER_SOURCES
     server/scrobblinghost.cpp
     server/selftest.cpp
     server/serverhealthmonitor.cpp
+    server/serverinstance.cpp
     server/serverinterface.cpp
     server/servermetatypes.cpp
     server/serversettings.cpp
@@ -174,6 +176,7 @@ set(PMP_SERVER_HEADERS
     server/scrobblingbackend.h
     server/scrobblinghost.h
     server/serverhealthmonitor.h
+    server/serverinstance.h
     server/serverinterface.h
     server/serversettings.h
     server/tcpserver.h

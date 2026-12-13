@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2014-2024, Kevin Andre <hyperquantum@gmail.com>
+    Copyright (C) 2014-2026, Kevin André <hyperquantum@gmail.com>
 
     This file is part of PMP (Party Music Player).
 
@@ -21,7 +21,6 @@
 #define PMP_TCPSERVER_H
 
 #include <QHostAddress>
-#include <QUuid>
 
 QT_FORWARD_DECLARE_CLASS(QTcpServer)
 QT_FORWARD_DECLARE_CLASS(QTimer)
@@ -29,52 +28,23 @@ QT_FORWARD_DECLARE_CLASS(QUdpSocket)
 
 namespace PMP::Server
 {
-    class CollectionMonitor;
-    class DelayedStart;
-    class Generator;
-    class HashIdRegistrar;
-    class HashRelations;
-    class History;
-    class Player;
-    class Scrobbling;
-    class ServerHealthMonitor;
-    class ServerInterface;
-    class ServerSettings;
-    class Users;
+    class ClientConnectionFactory;
+    class ServerInstance;
 
     class TcpServer : public QObject
     {
         Q_OBJECT
     public:
-        TcpServer(QObject* parent, ServerSettings* serverSettings,
-               const QUuid& serverInstanceIdentifier);
+        TcpServer(QObject* parent,
+                  ServerInstance* serverInstance,
+                  ClientConnectionFactory* clientConnectionFactory);
 
-        bool listen(Player* player, Generator* generator, History* history,
-                    HashIdRegistrar* hashIdRegistrar,
-                    HashRelations* hashRelations,
-                    Users* users,
-                    CollectionMonitor* collectionMonitor,
-                    ServerHealthMonitor* serverHealthMonitor,
-                    Scrobbling* scrobbling,
-                    DelayedStart* delayedStart,
-                    const QHostAddress& address = QHostAddress::Any,
+        bool listen(const QHostAddress& address = QHostAddress::Any,
                     quint16 port = 0);
 
         QString errorString() const;
 
         quint16 port() const;
-
-        QUuid uuid() const { return _uuid; }
-        QString caption() const { return _caption; }
-        QString serverPassword() const { return _serverPassword; }
-
-    public Q_SLOTS:
-        void shutdown();
-
-    Q_SIGNALS:
-        void captionChanged();
-        void serverClockTimeSendingPulse();
-        void shuttingDown();
 
     private Q_SLOTS:
         void newConnectionReceived();
@@ -82,29 +52,11 @@ namespace PMP::Server
         void readPendingDatagrams();
 
     private:
-        static QString generateServerPassword();
-
-        ServerInterface* createServerInterface();
-        void determineCaption();
-
-        QUuid _uuid;
-        QString _caption;
-        QString _serverPassword;
-        ServerSettings* _settings;
-        Player* _player { nullptr };
-        Generator* _generator { nullptr };
-        History* _history { nullptr };
-        HashIdRegistrar* _hashIdRegistrar { nullptr };
-        HashRelations* _hashRelations { nullptr };
-        Users* _users { nullptr };
-        CollectionMonitor* _collectionMonitor { nullptr };
-        ServerHealthMonitor* _serverHealthMonitor { nullptr };
-        Scrobbling* _scrobbling { nullptr };
-        DelayedStart* _delayedStart { nullptr };
+        ClientConnectionFactory* _clientConnectionFactory;
         QTcpServer* _server;
         QUdpSocket* _udpSocket;
         QTimer* _broadcastTimer;
-        int _connectionCount;
+        int _connectionCount { 0 };
     };
 }
 #endif

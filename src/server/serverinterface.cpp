@@ -34,6 +34,7 @@
 #include "queueentry.h"
 #include "resolver.h"
 #include "scrobbling.h"
+#include "serverinstance.h"
 #include "serversettings.h"
 #include "tcpserver.h"
 #include "users.h"
@@ -42,16 +43,19 @@
 
 namespace PMP::Server
 {
-    ServerInterface::ServerInterface(ServerSettings* serverSettings, TcpServer* server,
-                                     Player* player, Generator* generator,
+    ServerInterface::ServerInterface(ServerSettings* serverSettings,
+                                     ServerInstance* serverInstance,
+                                     Player* player,
+                                     Generator* generator,
                                      History* history,
                                      HashIdRegistrar* hashIdRegistrar,
                                      HashRelations* hashRelations,
                                      Users* users,
-                                     DelayedStart* delayedStart, Scrobbling* scrobbling)
+                                     DelayedStart* delayedStart,
+                                     Scrobbling* scrobbling)
      : _userLoggedIn(0),
        _serverSettings(serverSettings),
-       _server(server),
+       _serverInstance(serverInstance),
        _player(player),
        _generator(generator),
        _history(history),
@@ -62,15 +66,15 @@ namespace PMP::Server
        _scrobbling(scrobbling)
     {
         connect(
-            _server, &TcpServer::captionChanged,
+            _serverInstance, &ServerInstance::captionChanged,
             this, &ServerInterface::serverCaptionChanged
         );
         connect(
-            _server, &TcpServer::serverClockTimeSendingPulse,
+            _serverInstance, &ServerInstance::serverClockTimeSendingPulse,
             this, &ServerInterface::serverClockTimeSendingPulse
         );
         connect(
-            _server, &TcpServer::shuttingDown,
+            _serverInstance, &ServerInstance::shuttingDown,
             this, &ServerInterface::serverShuttingDown
         );
 
@@ -129,12 +133,12 @@ namespace PMP::Server
 
     QUuid ServerInterface::getServerUuid() const
     {
-        return _server->uuid();
+        return _serverInstance->uuid();
     }
 
     QString ServerInterface::getServerCaption() const
     {
-        return _server->caption();
+        return _serverInstance->caption();
     }
 
     VersionInfo ServerInterface::getServerVersionInfo() const
@@ -782,13 +786,13 @@ namespace PMP::Server
     void ServerInterface::shutDownServer()
     {
         if (!isLoggedIn()) return;
-        _server->shutdown();
+        _serverInstance->shutdown();
     }
 
     void ServerInterface::shutDownServer(QString serverPassword)
     {
-        if (serverPassword != _server->serverPassword()) return;
-        _server->shutdown();
+        if (serverPassword != _serverInstance->serverPassword()) return;
+        _serverInstance->shutdown();
     }
 
     void ServerInterface::onFullIndexationStatusChanged()

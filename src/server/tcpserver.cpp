@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2014-2024, Kevin Andre <hyperquantum@gmail.com>
+    Copyright (C) 2014-2026, Kevin André <hyperquantum@gmail.com>
 
     This file is part of PMP (Party Music Player).
 
@@ -21,13 +21,11 @@
 
 #include "common/networkutil.h"
 
+#include "clientconnectionfactory.h"
 #include "connectedclient.h"
-#include "serverinterface.h"
-#include "serversettings.h"
+#include "serverinstance.h"
 
 #include <QByteArray>
-#include <QHostInfo>
-#include <QRandomGenerator>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QtDebug>
@@ -38,34 +36,18 @@
 
 namespace PMP::Server
 {
-    TcpServer::TcpServer(QObject* parent, ServerSettings* serverSettings,
-                   const QUuid& serverInstanceIdentifier)
-     : QObject(parent),
-       _uuid(serverInstanceIdentifier),
-       _settings(serverSettings),
-       _server(new QTcpServer(this)),
-       _udpSocket(new QUdpSocket(this)),
-       _broadcastTimer(new QTimer(this)),
-       _connectionCount(0)
+    TcpServer::TcpServer(QObject* parent,
+                         ServerInstance* serverInstance,
+                         ClientConnectionFactory* clientConnectionFactory)
+      : QObject(parent),
+        _clientConnectionFactory(clientConnectionFactory),
+        _server(new QTcpServer(this)),
+        _udpSocket(new QUdpSocket(this)),
+        _broadcastTimer(new QTimer(this))
     {
-        /* generate a new UUID for ourselves if we did not receive a valid one */
-        if (_uuid.isNull()) _uuid = QUuid::createUuid();
-
-        connect(
-            _settings, &ServerSettings::serverCaptionChanged,
-            this, [this]() { determineCaption(); }
-        );
-        determineCaption();
-
-        auto fixedServerPassword = serverSettings->fixedServerPassword();
-        if (!fixedServerPassword.isEmpty())
-        {
-            _serverPassword = fixedServerPassword;
-        }
-        else
-        {
-            _serverPassword = generateServerPassword();
-        }
+        connect(serverInstance, &ServerInstance::shuttingDown,
+                this,
+                [this]() { _broadcastTimer->stop(); });
 
         connect(
             _server, &QTcpServer::newConnection,
@@ -76,65 +58,10 @@ namespace PMP::Server
                 this, &TcpServer::readPendingDatagrams);
 
         connect(_broadcastTimer, &QTimer::timeout, this, &TcpServer::sendBroadcast);
-
-        auto* serverClockTimePulseTimer = new QTimer(this);
-        connect(
-            serverClockTimePulseTimer, &QTimer::timeout,
-            this, &TcpServer::serverClockTimeSendingPulse
-        );
-        serverClockTimePulseTimer->start(60 * 60 * 1000); /* hourly */
     }
 
-    QString TcpServer::generateServerPassword()
+    bool TcpServer::listen(const QHostAddress& address, quint16 port)
     {
-        const QString chars =
-            "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz123456789!@#%&*()+=:<>?/-";
-
-        const int passwordLength = 8;
-        const int consecutiveCharsDistance = 10;
-
-        auto* randomGenerator = QRandomGenerator::global();
-
-        QString serverPassword;
-        serverPassword.reserve(passwordLength);
-        int prevIndex = -consecutiveCharsDistance;
-        for (int i = 0; i < passwordLength; ++i)
-        {
-            int index;
-            do
-            {
-                index = randomGenerator->bounded(chars.length());
-            }
-            while (qAbs(index - prevIndex) < consecutiveCharsDistance);
-
-            prevIndex = index;
-            serverPassword += chars[index];
-        }
-
-        return serverPassword;
-    }
-
-    bool TcpServer::listen(Player* player, Generator* generator, History* history,
-                        HashIdRegistrar* hashIdRegistrar,
-                        HashRelations* hashRelations,
-                        Users* users,
-                        CollectionMonitor* collectionMonitor,
-                        ServerHealthMonitor* serverHealthMonitor,
-                        Scrobbling* scrobbling,
-                        DelayedStart* delayedStart,
-                        const QHostAddress& address, quint16 port)
-    {
-        _player = player;
-        _generator = generator;
-        _history = history;
-        _hashIdRegistrar = hashIdRegistrar;
-        _hashRelations = hashRelations;
-        _users = users;
-        _collectionMonitor = collectionMonitor;
-        _serverHealthMonitor = serverHealthMonitor;
-        _scrobbling = scrobbling;
-        _delayedStart = delayedStart;
-
         if (!_server->listen(address, port))
             return false;
 
@@ -163,40 +90,30 @@ namespace PMP::Server
         return _server->serverPort();
     }
 
-    void TcpServer::shutdown()
-    {
-        _broadcastTimer->stop();
-        Q_EMIT shuttingDown();
-    }
-
     void TcpServer::newConnectionReceived()
     {
-        QTcpSocket* connection = _server->nextPendingConnection();
+        QTcpSocket* tcpConnection = _server->nextPendingConnection();
 
-        auto serverInterface = createServerInterface();
-
-        auto connectedClient =
-            new ConnectedClient(
-                connection, serverInterface, _player, _users,
-                _collectionMonitor, _serverHealthMonitor, _scrobbling
-            );
+        auto clientConnection =
+            _clientConnectionFactory->createClientConnection(tcpConnection);
 
         _connectionCount++;
-        qDebug() << "created new connection, connection count is now" << _connectionCount;
+        qDebug() << "created new client connection, connection count is now"
+                 << _connectionCount;
 
         connect(
-            connectedClient, &ConnectedClient::destroyed,
+            clientConnection, &ConnectedClient::destroyed,
             this,
             [this]()
             {
                 _connectionCount--;
 
-                qDebug() << "connection was destroyed; connection count is now"
+                qDebug() << "client connection was destroyed; connection count is now"
                          << _connectionCount;
             }
         );
 
-        connectedClient->setParent(this);
+        clientConnection->setParent(this);
     }
 
     void TcpServer::sendBroadcast()
@@ -228,49 +145,5 @@ namespace PMP::Server
 
             sendBroadcast();
         }
-    }
-
-    ServerInterface* TcpServer::createServerInterface()
-    {
-        qDebug() << "Creating client connection";
-
-        auto serverInterface =
-                new ServerInterface(_settings,
-                                    this,
-                                    _player,
-                                    _generator,
-                                    _history,
-                                    _hashIdRegistrar,
-                                    _hashRelations,
-                                    _users,
-                                    _delayedStart,
-                                    _scrobbling);
-
-        connect(
-            serverInterface, &ServerInterface::destroyed,
-            this,
-            []()
-            {
-                qDebug() << "Client connection was cleaned up";
-            }
-        );
-
-        return serverInterface;
-    }
-
-    void TcpServer::determineCaption()
-    {
-        QString caption = _settings->serverCaption();
-
-        if (caption.isEmpty())
-        {
-            caption = QHostInfo::localHostName();
-        }
-
-        if (caption == _caption)
-            return; /* no change */
-
-        _caption = caption;
-        Q_EMIT captionChanged();
     }
 }

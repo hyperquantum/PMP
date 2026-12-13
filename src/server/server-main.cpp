@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2011-2024, Kevin Andre <hyperquantum@gmail.com>
+    Copyright (C) 2011-2026, Kevin André <hyperquantum@gmail.com>
 
     This file is part of PMP (Party Music Player).
 
@@ -22,6 +22,7 @@
 #include "common/util.h"
 #include "common/version.h"
 
+#include "clientconnectionfactory.h"
 #include "collectionmonitor.h"
 #include "database.h"
 #include "delayedstart.h"
@@ -38,6 +39,7 @@
 #include "scrobbling.h"
 #include "selftest.h"
 #include "serverhealthmonitor.h"
+#include "serverinstance.h"
 #include "serversettings.h"
 #include "tcpserver.h"
 #include "trackinfoproviderimpl.h"
@@ -65,11 +67,14 @@ namespace
         qDebug() << "Will exit with code" << exitCode;
     }
 
-    void printStartupSummary(QTextStream& out, ServerSettings const& serverSettings,
-                             TcpServer const& server, Player const& player)
+    void printStartupSummary(QTextStream& out,
+                             ServerSettings const& serverSettings,
+                             ServerInstance const& serverInstance,
+                             TcpServer const& tcpServer,
+                             Player const& player)
     {
-        out << "Server instance identifier: " << server.uuid().toString() << "\n";
-        out << "Server caption: " << server.caption() << "\n";
+        out << "Server instance identifier: " << serverInstance.uuid().toString() << "\n";
+        out << "Server caption: " << serverInstance.caption() << "\n";
 
         out << Qt::endl;
 
@@ -86,8 +91,8 @@ namespace
 
         out << Qt::endl;
 
-        out << "Now listening on port " << server.port() << "\n"
-            << "Server password is " << server.serverPassword() << "\n";
+        out << "Now listening on port " << tcpServer.port() << "\n"
+            << "Server password is " << serverInstance.serverPassword() << "\n";
 
         out << Qt::endl;
     }
@@ -313,16 +318,27 @@ static int runServer(QCoreApplication& app, bool doIndexation)
         }
     );
 
-    /* unique server instance ID (not to be confused with the unique ID of the database)*/
-    QUuid serverInstanceIdentifier = QUuid::createUuid();
+    ServerInstance serverInstance(/*parent:*/nullptr,
+                                  &serverSettings);
 
-    TcpServer server(nullptr, &serverSettings, serverInstanceIdentifier);
-    bool listening =
-        server.listen(&player, &generator, &history, &hashIdRegistrar, &hashRelations,
-                      &users,
-                      &collectionMonitor, &serverHealthMonitor, &scrobbling,
-                      &delayedStart,
-                      QHostAddress::Any, 23432);
+    ClientConnectionFactory clientConnectionFactory(&serverSettings,
+                                                    &serverInstance,
+                                                    &player,
+                                                    &generator,
+                                                    &history,
+                                                    &hashIdRegistrar,
+                                                    &hashRelations,
+                                                    &users,
+                                                    &collectionMonitor,
+                                                    &serverHealthMonitor,
+                                                    &scrobbling,
+                                                    &delayedStart);
+
+    TcpServer server(/*parent:*/nullptr,
+                     &serverInstance,
+                     &clientConnectionFactory);
+
+    bool listening = server.listen(QHostAddress::Any, 23432);
 
     if (!listening)
     {
@@ -333,9 +349,10 @@ static int runServer(QCoreApplication& app, bool doIndexation)
     qDebug() << "Started listening to TCP port:" << server.port();
 
     // exit when the server instance signals it
-    QObject::connect(&server, &TcpServer::shuttingDown, &app, &QCoreApplication::quit);
+    QObject::connect(&serverInstance, &ServerInstance::shuttingDown,
+                     &app, &QCoreApplication::quit);
 
-    printStartupSummary(out, serverSettings, server, player);
+    printStartupSummary(out, serverSettings, serverInstance, server, player);
 
     startBackgroundTasks(&hashRelations, &hashStatsCacheFixer);
 
