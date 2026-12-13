@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2011-2023, Kevin Andre <hyperquantum@gmail.com>
+    Copyright (C) 2011-2026, Kevin André <hyperquantum@gmail.com>
 
     This file is part of PMP (Party Music Player).
 
@@ -19,6 +19,7 @@
 
 #include "common/fileanalyzer.h"
 #include "common/logging.h"
+#include "common/util.h"
 #include "common/version.h"
 
 #include <QCoreApplication>
@@ -28,6 +29,54 @@
 #include <QTextStream>
 
 using namespace PMP;
+
+static const char * const briefUsageTextTemplate = R""""(
+usage:
+  {{PROGRAMNAME}} --help|--version
+  {{PROGRAMNAME}} <file>
+)"""";
+
+static const char * const versionTextTemplate = R""""(
+{{PROGRAMNAMEVERSIONBUILD}}
+{{COPYRIGHT}}
+This is free software; see the source for copying conditions.  There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+)"""";
+
+void printVersion(QTextStream& out)
+{
+    const auto programNameVersionBuild =
+        QString(VCS_REVISION_LONG).isEmpty()
+            ? QString("Party Music Player %1")
+                  .arg(PMP_VERSION_DISPLAY)
+            : QString("Party Music Player %1 build %2 (%3)")
+                  .arg(PMP_VERSION_DISPLAY,
+                       VCS_REVISION_LONG,
+                       VCS_BRANCH);
+
+    QString versionText = versionTextTemplate;
+    versionText = versionText.trimmed();
+    versionText.replace("{{PROGRAMNAMEVERSIONBUILD}}", programNameVersionBuild);
+    versionText.replace("{{COPYRIGHT}}", Util::getCopyrightLine(true));
+
+    out << versionText << Qt::endl;
+}
+
+void printUsage(QString templateText, QTextStream& out)
+{
+    auto programName = QFileInfo(QCoreApplication::applicationFilePath()).fileName();
+
+    QString usageText = templateText;
+    usageText = usageText.trimmed();
+    usageText.replace("{{PROGRAMNAME}}", programName);
+
+    out << usageText << Qt::endl;
+}
+
+void printBriefUsage(QTextStream& out)
+{
+    printUsage(briefUsageTextTemplate, out);
+}
 
 int main(int argc, char *argv[])
 {
@@ -46,15 +95,36 @@ int main(int argc, char *argv[])
     QTextStream err(stderr);
 
     auto arguments = QCoreApplication::arguments();
+    /* arguments[0] is the name of the program, throw that away */
+    arguments = arguments.mid(1);
 
-    if (arguments.size() < 2)
+    if (arguments.size() < 1)
     {
-        err << "No arguments given." << Qt::endl;
+        err << "No arguments specified." << Qt::endl;
+        printBriefUsage(err);
         return 0;
     }
 
-    QString fileName = arguments[1];
+    auto firstArgument = arguments[0];
+    if (firstArgument == "--help")
+    {
+        printBriefUsage(out);
+        return 0;
+    }
+    else if (firstArgument == "--version")
+    {
+        printVersion(out);
+        return 0;
+    }
+
+    QString fileName = firstArgument;
     QFileInfo fileInfo(fileName);
+
+    if (!fileInfo.exists() || !fileInfo.isFile())
+    {
+        err << "File not found." << Qt::endl;
+        return 0;
+    }
 
     if (!FileAnalyzer::isExtensionSupported(fileInfo.suffix(), true))
     {
