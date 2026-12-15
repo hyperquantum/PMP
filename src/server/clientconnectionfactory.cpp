@@ -19,7 +19,7 @@
 
 #include "clientconnectionfactory.h"
 
-#include "connectedclient.h"
+#include "clientconnection.h"
 #include "serverinterface.h"
 
 namespace PMP::Server
@@ -54,7 +54,7 @@ namespace PMP::Server
         //
     }
 
-    ConnectedClient* ClientConnectionFactory::createClientConnection(
+    ClientConnection* ClientConnectionFactory::createClientConnection(
         QTcpSocket* connection)
     {
         auto serverInterface =
@@ -72,7 +72,7 @@ namespace PMP::Server
             );
 
         auto clientConnection =
-            new ConnectedClient(
+            new ClientConnection(
                 connection,
                 serverInterface,
                 _player,

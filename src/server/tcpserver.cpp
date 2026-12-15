@@ -21,8 +21,8 @@
 
 #include "common/networkutil.h"
 
+#include "clientconnection.h"
 #include "clientconnectionfactory.h"
-#include "connectedclient.h"
 #include "serverinstance.h"
 
 #include <QByteArray>
@@ -102,7 +102,7 @@ namespace PMP::Server
                  << _connectionCount;
 
         connect(
-            clientConnection, &ConnectedClient::destroyed,
+            clientConnection, &ClientConnection::destroyed,
             this,
             [this]()
             {

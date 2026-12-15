@@ -17,7 +17,7 @@
     with PMP.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include "connectedclient.h"
+#include "clientconnection.h"
 
 #include "common/filehash.h"
 #include "common/networkprotocol.h"
@@ -45,14 +45,15 @@ namespace PMP::Server
 {
     /* ====================== ConnectedClient ====================== */
 
-    const qint16 ConnectedClient::ServerProtocolNo = 29;
+    const qint16 ClientConnection::ServerProtocolNo = 29;
 
-    ConnectedClient::ConnectedClient(QTcpSocket* socket, ServerInterface* serverInterface,
-                                     Player* player,
-                                     Users* users,
-                                     CollectionMonitor* collectionMonitor,
-                                     ServerHealthMonitor* serverHealthMonitor,
-                                     Scrobbling* scrobbling)
+    ClientConnection::ClientConnection(QTcpSocket* socket,
+                                       ServerInterface* serverInterface,
+                                       Player* player,
+                                       Users* users,
+                                       CollectionMonitor* collectionMonitor,
+                                       ServerHealthMonitor* serverHealthMonitor,
+                                       Scrobbling* scrobbling)
      : _socket(socket),
        _serverInterface(serverInterface),
        _player(player),
@@ -94,8 +95,8 @@ namespace PMP::Server
                 terminateConnection();
             }
         );
-        connect(socket, &QTcpSocket::readyRead, this, &ConnectedClient::dataArrived);
-        connect(socket, &QTcpSocket::errorOccurred, this, &ConnectedClient::socketError);
+        connect(socket, &QTcpSocket::readyRead, this, &ClientConnection::dataArrived);
+        connect(socket, &QTcpSocket::errorOccurred, this, &ClientConnection::socketError);
 
         /* Send greeting.
          * The space at the end allows the client to detect that this server supports the
@@ -107,13 +108,13 @@ namespace PMP::Server
         sendTextCommand("PMP " PMP_VERSION_DISPLAY " Welcome! ");
     }
 
-    ConnectedClient::~ConnectedClient()
+    ClientConnection::~ClientConnection()
     {
         qDebug() << "ConnectedClient: destructor called";
         _socket->deleteLater();
     }
 
-    void ConnectedClient::terminateConnection()
+    void ClientConnection::terminateConnection()
     {
         qDebug() << "terminateConnection() called";
         if (_terminated) return;
@@ -124,7 +125,7 @@ namespace PMP::Server
         this->deleteLater();
     }
 
-    void ConnectedClient::enableEvents()
+    void ClientConnection::enableEvents()
     {
         if (_eventsEnabled)
             return;
@@ -137,75 +138,75 @@ namespace PMP::Server
 
         auto queue = &_player->queue();
 
-        connect(_player, &Player::volumeChanged, this, &ConnectedClient::volumeChanged);
+        connect(_player, &Player::volumeChanged, this, &ClientConnection::volumeChanged);
         connect(
             _player, &Player::stateChanged,
-            this, &ConnectedClient::playerStateChanged
+            this, &ClientConnection::playerStateChanged
         );
         connect(
             _player, &Player::currentTrackChanged,
-            this, &ConnectedClient::currentTrackChanged
+            this, &ClientConnection::currentTrackChanged
         );
         connect(
             _player, &Player::newHistoryEntry,
-            this, &ConnectedClient::newHistoryEntry
+            this, &ClientConnection::newHistoryEntry
         );
         connect(
             _player, &Player::positionChanged,
-            this, &ConnectedClient::trackPositionChanged
+            this, &ClientConnection::trackPositionChanged
         );
         connect(
             _player, &Player::userPlayingForChanged,
-            this, &ConnectedClient::onUserPlayingForChanged
+            this, &ClientConnection::onUserPlayingForChanged
         );
 
         connect(
             _serverInterface, &ServerInterface::fullIndexationStatusEvent,
-            this, &ConnectedClient::onFullIndexationStatusEvent
+            this, &ClientConnection::onFullIndexationStatusEvent
         );
         connect(
             _serverInterface, &ServerInterface::quickScanForNewFilesStatusEvent,
-            this, &ConnectedClient::onQuickScanForNewFilesStatusEvent
+            this, &ClientConnection::onQuickScanForNewFilesStatusEvent
         );
 
         connect(
             _serverInterface, &ServerInterface::delayedStartActiveChanged,
-            this, &ConnectedClient::onDelayedStartActiveChanged
+            this, &ClientConnection::onDelayedStartActiveChanged
         );
 
         connect(
             _serverInterface, &ServerInterface::dynamicModeStatusEvent,
-            this, &ConnectedClient::onDynamicModeStatusEvent
+            this, &ClientConnection::onDynamicModeStatusEvent
         );
         connect(
             _serverInterface, &ServerInterface::dynamicModeWaveStatusEvent,
-            this, &ConnectedClient::onDynamicModeWaveStatusEvent
+            this, &ClientConnection::onDynamicModeWaveStatusEvent
         );
 
         connect(
             queue, &PlayerQueue::entryRemoved,
-            this, &ConnectedClient::queueEntryRemoved
+            this, &ClientConnection::queueEntryRemoved
         );
         connect(
             _serverInterface, &ServerInterface::queueEntryAddedWithoutReference,
-            this, &ConnectedClient::queueEntryAddedWithoutReference
+            this, &ClientConnection::queueEntryAddedWithoutReference
         );
         connect(
             _serverInterface, &ServerInterface::queueEntryAddedWithReference,
-            this, &ConnectedClient::queueEntryAddedWithReference
+            this, &ClientConnection::queueEntryAddedWithReference
         );
         connect(
             queue, &PlayerQueue::entryMoved,
-            this, &ConnectedClient::queueEntryMoved
+            this, &ClientConnection::queueEntryMoved
         );
 
         connect(
             _collectionMonitor, &CollectionMonitor::hashAvailabilityChanged,
-            this, &ConnectedClient::onHashAvailabilityChanged
+            this, &ClientConnection::onHashAvailabilityChanged
         );
         connect(
             _collectionMonitor, &CollectionMonitor::hashInfoChanged,
-            this, &ConnectedClient::onHashInfoChanged
+            this, &ClientConnection::onHashInfoChanged
         );
 
         connect(
@@ -224,12 +225,12 @@ namespace PMP::Server
 
         connect(
             _serverInterface, &ServerInterface::serverClockTimeSendingPulse,
-            this, &ConnectedClient::sendServerClockMessage
+            this, &ClientConnection::sendServerClockMessage
         );
         sendServerClockMessage();
     }
 
-    void ConnectedClient::enableHealthEvents(GeneralOrSpecific howEnabled)
+    void ClientConnection::enableHealthEvents(GeneralOrSpecific howEnabled)
     {
         auto healthEventsWereEnabledAlready = _eventsEnabled | _healthEventsEnabled;
 
@@ -241,39 +242,39 @@ namespace PMP::Server
 
         connect(
             _serverHealthMonitor, &ServerHealthMonitor::serverHealthChanged,
-            this, &ConnectedClient::serverHealthChanged
+            this, &ClientConnection::serverHealthChanged
         );
 
         sendServerHealthMessageIfNotEverythingOkay();
     }
 
-    bool ConnectedClient::isLoggedIn() const
+    bool ClientConnection::isLoggedIn() const
     {
         return _serverInterface->isLoggedIn();
     }
 
-    void ConnectedClient::connectSlotsAfterSuccessfulUserLogin(quint32 userLoggedIn)
+    void ClientConnection::connectSlotsAfterSuccessfulUserLogin(quint32 userLoggedIn)
     {
         auto userScrobblingController = _scrobbling->getControllerForUser(userLoggedIn);
 
         connect(
             userScrobblingController, &UserScrobblingController::scrobblingProviderInfo,
-            this, &ConnectedClient::onScrobblingProviderInfo
+            this, &ClientConnection::onScrobblingProviderInfo
         );
 
         connect(
             userScrobblingController, &UserScrobblingController::scrobblerStatusChanged,
-            this, &ConnectedClient::onScrobblerStatusChanged
+            this, &ClientConnection::onScrobblerStatusChanged
         );
 
         connect(
             userScrobblingController,
             &UserScrobblingController::scrobblingProviderEnabledChanged,
-            this, &ConnectedClient::onScrobblingProviderEnabledChanged
+            this, &ClientConnection::onScrobblingProviderEnabledChanged
         );
     }
 
-    void ConnectedClient::dataArrived()
+    void ClientConnection::dataArrived()
     {
         if (_terminated)
         {
@@ -326,7 +327,7 @@ namespace PMP::Server
         readBinaryCommands();
     }
 
-    void ConnectedClient::socketError(QAbstractSocket::SocketError error)
+    void ClientConnection::socketError(QAbstractSocket::SocketError error)
     {
         switch (error)
         {
@@ -340,7 +341,7 @@ namespace PMP::Server
         }
     }
 
-    void ConnectedClient::readTextCommands()
+    void ClientConnection::readTextCommands()
     {
         while (!_terminated && !_binaryMode)
         {
@@ -371,7 +372,7 @@ namespace PMP::Server
         }
     }
 
-    void ConnectedClient::executeTextCommandWithoutArgs(const QString& command)
+    void ClientConnection::executeTextCommandWithoutArgs(const QString& command)
     {
         if (command == "play")
         {
@@ -422,8 +423,8 @@ namespace PMP::Server
         }
     }
 
-    void ConnectedClient::executeTextCommandWithArgs(const QString& command,
-                                                     const QString& arg1)
+    void ClientConnection::executeTextCommandWithArgs(const QString& command,
+                                                      const QString& arg1)
     {
         if (command == "binary")
         {
@@ -459,9 +460,9 @@ namespace PMP::Server
         }
     }
 
-    void ConnectedClient::executeTextCommandWithArgs(const QString& command,
-                                                     const QString& arg1,
-                                                     const QString& arg2)
+    void ClientConnection::executeTextCommandWithArgs(const QString& command,
+                                                      const QString& arg1,
+                                                      const QString& arg2)
     {
         if (command == "qmove")
         {
@@ -482,7 +483,7 @@ namespace PMP::Server
         }
     }
 
-    void ConnectedClient::executeTextCommand(QString const& commandText)
+    void ClientConnection::executeTextCommand(QString const& commandText)
     {
         qDebug() << "received text commandline:" << commandText;
 
@@ -521,7 +522,7 @@ namespace PMP::Server
         qDebug() << " unknown text command, or wrong number of arguments";
     }
 
-    void ConnectedClient::sendTextCommand(QString const& command)
+    void ClientConnection::sendTextCommand(QString const& command)
     {
         if (!_socket->isValid())
         {
@@ -539,7 +540,7 @@ namespace PMP::Server
         _socket->flush();
     }
 
-    void ConnectedClient::handleBinaryModeSwitchRequest()
+    void ClientConnection::handleBinaryModeSwitchRequest()
     {
         if (_binaryMode)
         {
@@ -561,7 +562,7 @@ namespace PMP::Server
         _socket->flush();
     }
 
-    void ConnectedClient::appendScrobblingMessageStart(QByteArray& buffer,
+    void ClientConnection::appendScrobblingMessageStart(QByteArray& buffer,
                                                   ScrobblingServerMessageType messageType)
     {
         auto type = static_cast<quint8>(messageType);
@@ -572,7 +573,7 @@ namespace PMP::Server
             );
     }
 
-    void ConnectedClient::sendBinaryMessage(QByteArray const& message)
+    void ClientConnection::sendBinaryMessage(QByteArray const& message)
     {
         if (!_socket->isValid())
         {
@@ -607,7 +608,7 @@ namespace PMP::Server
         _socket->flush();
     }
 
-    void ConnectedClient::sendKeepAliveReply(quint8 blob)
+    void ClientConnection::sendKeepAliveReply(quint8 blob)
     {
         QByteArray message;
         message.reserve(4);
@@ -617,7 +618,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendProtocolExtensionsMessage()
+    void ClientConnection::sendProtocolExtensionsMessage()
     {
         if (_clientProtocolNo < 12) return; /* client will not understand this message */
 
@@ -629,13 +630,13 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendStateInfoAfterTimeout()
+    void ClientConnection::sendStateInfoAfterTimeout()
     {
         _pendingPlayerStatus = false;
         sendPlayerStateMessage();
     }
 
-    void ConnectedClient::sendPlayerStateMessage()
+    void ClientConnection::sendPlayerStateMessage()
     {
         //qDebug() << "sending state info";
 
@@ -672,7 +673,7 @@ namespace PMP::Server
         _lastSentNowPlayingID = playerStateOverview.nowPlayingQueueId;
     }
 
-    void ConnectedClient::sendVolumeMessage()
+    void ClientConnection::sendVolumeMessage()
     {
         quint8 volume = _player->volume();
 
@@ -690,8 +691,9 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendDynamicModeStatusMessage(StartStopEventStatus enabledStatus,
-                                                       int noRepetitionSpanSeconds)
+    void ClientConnection::sendDynamicModeStatusMessage(
+                                                    StartStopEventStatus enabledStatus,
+                                                    int noRepetitionSpanSeconds)
     {
         quint8 enabled = Common::isActive(enabledStatus) ? 1 : 0;
         qint32 noRepetitionSpan = noRepetitionSpanSeconds;
@@ -706,7 +708,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendUserPlayingForModeMessage()
+    void ClientConnection::sendUserPlayingForModeMessage()
     {
         quint32 user = _player->userPlayingFor();
         QString login = _users->getUserLogin(user);
@@ -724,10 +726,10 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendGeneratorWaveStatusMessage(StartStopEventStatus status,
-                                                         quint32 user,
-                                                         int waveDeliveredCount,
-                                                         int waveTotalCount)
+    void ClientConnection::sendGeneratorWaveStatusMessage(StartStopEventStatus status,
+                                                          quint32 user,
+                                                          int waveDeliveredCount,
+                                                          int waveTotalCount)
     {
         if (_clientProtocolNo < 8) return; /* client will not understand this message */
 
@@ -753,7 +755,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendEventNotificationMessage(ServerEventCode eventCode)
+    void ClientConnection::sendEventNotificationMessage(ServerEventCode eventCode)
     {
         if (NetworkProtocol::isSupported(eventCode, _clientProtocolNo) == false)
             return; /* client will not understand this event */
@@ -772,7 +774,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendServerVersionInfoMessage()
+    void ClientConnection::sendServerVersionInfoMessage()
     {
         auto versionInfo = _serverInterface->getServerVersionInfo();
 
@@ -800,7 +802,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendServerInstanceIdentifier()
+    void ClientConnection::sendServerInstanceIdentifier()
     {
         QUuid uuid = _serverInterface->getServerUuid();
 
@@ -813,7 +815,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendDatabaseIdentifier()
+    void ClientConnection::sendDatabaseIdentifier()
     {
         auto maybeUuid = _serverInterface->getDatabaseUuid();
 
@@ -831,7 +833,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendUsersList()
+    void ClientConnection::sendUsersList()
     {
         auto const users = _users->getUsers();
         auto usersCount = users.size();
@@ -860,7 +862,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendQueueContentMessage(qint32 startOffset, quint8 length)
+    void ClientConnection::sendQueueContentMessage(qint32 startOffset, quint8 length)
     {
         PlayerQueue& queue = _player->queue();
         int queueLength = queue.length();
@@ -890,7 +892,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendQueueHistoryMessage(int limit)
+    void ClientConnection::sendQueueHistoryMessage(int limit)
     {
         PlayerQueue& queue = _player->queue();
 
@@ -924,8 +926,8 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendHistoryFragmentMessage(uint clientReference,
-                                                     HistoryFragment fragment)
+    void ClientConnection::sendHistoryFragmentMessage(uint clientReference,
+                                                      HistoryFragment fragment)
     {
         if (fragment.entries().size() > 0xFFFF)
         {
@@ -988,8 +990,8 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendHashUserDataMessage(quint32 userId,
-                                                  QVector<HashStats> stats)
+    void ClientConnection::sendHashUserDataMessage(quint32 userId,
+                                                   QVector<HashStats> stats)
     {
         const int maxSize = (1 << 16) - 1;
 
@@ -1049,7 +1051,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendTrackServerIdMessage(uint clientReference, uint trackId)
+    void ClientConnection::sendTrackServerIdMessage(uint clientReference, uint trackId)
     {
         QByteArray message;
         message.reserve(2 + 2 + 4 + 8);
@@ -1061,8 +1063,8 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendHashInfoReply(uint clientReference,
-                                            CollectionTrackInfo info)
+    void ClientConnection::sendHashInfoReply(uint clientReference,
+                                             CollectionTrackInfo info)
     {
         bool includeTrackId = _clientProtocolNo >= 28;
 
@@ -1110,8 +1112,8 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendTrackInfoReply(uint clientReference,
-                                             CollectionTrackInfo info)
+    void ClientConnection::sendTrackInfoReply(uint clientReference,
+                                              CollectionTrackInfo info)
     {
         QString title = info.title();
         QString artist = info.artist();
@@ -1152,7 +1154,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendQueueEntryRemovedMessage(qint32 offset, quint32 queueID)
+    void ClientConnection::sendQueueEntryRemovedMessage(qint32 offset, quint32 queueID)
     {
         QByteArray message;
         message.reserve(10);
@@ -1164,7 +1166,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendQueueEntryAddedMessage(qint32 offset, quint32 queueID)
+    void ClientConnection::sendQueueEntryAddedMessage(qint32 offset, quint32 queueID)
     {
         QByteArray message;
         message.reserve(10);
@@ -1175,7 +1177,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendQueueEntryAdditionConfirmationMessage(
+    void ClientConnection::sendQueueEntryAdditionConfirmationMessage(
             quint32 clientReference, qint32 index, quint32 queueID)
     {
         QByteArray message;
@@ -1190,8 +1192,8 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendQueueEntryMovedMessage(qint32 fromOffset, qint32 toOffset,
-                                                     quint32 queueID)
+    void ClientConnection::sendQueueEntryMovedMessage(qint32 fromOffset, qint32 toOffset,
+                                                      quint32 queueID)
     {
         QByteArray message;
         message.reserve(14);
@@ -1203,7 +1205,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    quint16 ConnectedClient::createTrackStatusFor(QueueEntryIdsAndHash const& entry)
+    quint16 ClientConnection::createTrackStatusFor(QueueEntryIdsAndHash const& entry)
     {
         bool isTrack = false;
 
@@ -1230,7 +1232,7 @@ namespace PMP::Server
         return NetworkProtocol::createTrackStatusForTrack();
     }
 
-    quint16 ConnectedClient::createTrackStatusFor(QSharedPointer<QueueEntry> entry)
+    quint16 ClientConnection::createTrackStatusFor(QSharedPointer<QueueEntry> entry)
     {
         switch (entry->kind())
         {
@@ -1254,7 +1256,7 @@ namespace PMP::Server
         return NetworkProtocol::createTrackStatusForTrack();
     }
 
-    void ConnectedClient::sendQueueEntryInfoMessage(quint32 queueID)
+    void ClientConnection::sendQueueEntryInfoMessage(quint32 queueID)
     {
         auto track = _player->queue().lookup(queueID);
         if (track == nullptr) { return; /* sorry, cannot send */ }
@@ -1300,7 +1302,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendQueueEntryInfoMessage(QList<quint32> const& queueIDs)
+    void ClientConnection::sendQueueEntryInfoMessage(QList<quint32> const& queueIDs)
     {
         if (queueIDs.empty())
             return;
@@ -1383,7 +1385,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendQueueEntryHashMessage(
+    void ClientConnection::sendQueueEntryHashMessage(
         QList<quint32> queueIds,
         QList<ResultOrError<QueueEntryIdsAndHash, Error>> const& entries)
     {
@@ -1463,8 +1465,8 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendPossibleTrackFilenames(quint32 queueID,
-                                                     QVector<QString> const& names)
+    void ClientConnection::sendPossibleTrackFilenames(quint32 queueID,
+                                                      QVector<QString> const& names)
     {
         QByteArray message;
         message.reserve(2 + 4 + names.size() * (4 + 30)); /* only an approximation */
@@ -1482,8 +1484,8 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendNewUserAccountSaltMessage(QString login,
-                                                        QByteArray const& salt)
+    void ClientConnection::sendNewUserAccountSaltMessage(QString login,
+                                                         QByteArray const& salt)
     {
         QByteArray loginBytes = login.toUtf8();
 
@@ -1500,9 +1502,9 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendUserLoginSaltMessage(QString login,
-                                                   const QByteArray &userSalt,
-                                                   const QByteArray &sessionSalt)
+    void ClientConnection::sendUserLoginSaltMessage(QString login,
+                                                    const QByteArray& userSalt,
+                                                    const QByteArray& sessionSalt)
     {
         QByteArray loginBytes = login.toUtf8();
 
@@ -1522,13 +1524,13 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::onCollectionTrackInfoBatchToSend(uint clientReference,
+    void ClientConnection::onCollectionTrackInfoBatchToSend(uint clientReference,
                                                       QVector<CollectionTrackInfo> tracks)
     {
         sendTrackInfoBatchMessage(clientReference, false, tracks);
     }
 
-    void ConnectedClient::sendTrackAvailabilityBatchMessage(
+    void ClientConnection::sendTrackAvailabilityBatchMessage(
                                                     QVector<FileHashWithId> available,
                                                     QVector<FileHashWithId> unavailable)
     {
@@ -1589,9 +1591,9 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendTrackInfoBatchMessage(uint clientReference,
-                                                    bool isNotification,
-                                                    QVector<CollectionTrackInfo> tracks)
+    void ClientConnection::sendTrackInfoBatchMessage(uint clientReference,
+                                                     bool isNotification,
+                                                     QVector<CollectionTrackInfo> tracks)
     {
         const int maxSize = (1 << 16) - 1;
 
@@ -1685,7 +1687,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendNewHistoryEntryMessage(
+    void ClientConnection::sendNewHistoryEntryMessage(
         QSharedPointer<RecentHistoryEntry> entry)
     {
         QByteArray message;
@@ -1705,44 +1707,44 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::onScrobblingProviderInfo(ScrobblingProvider provider,
-                                                   ScrobblerStatus status, bool enabled)
+    void ClientConnection::onScrobblingProviderInfo(ScrobblingProvider provider,
+                                                    ScrobblerStatus status, bool enabled)
     {
         auto userId = _serverInterface->userLoggedIn();
         sendScrobblingProviderInfoMessage(userId, provider, status, enabled);
     }
 
-    void ConnectedClient::onScrobblerStatusChanged(ScrobblingProvider provider,
-                                                   ScrobblerStatus status)
+    void ClientConnection::onScrobblerStatusChanged(ScrobblingProvider provider,
+                                                    ScrobblerStatus status)
     {
         auto userId = _serverInterface->userLoggedIn();
         sendScrobblerStatusChangedMessage(userId, provider, status);
     }
 
-    void ConnectedClient::onScrobblingProviderEnabledChanged(ScrobblingProvider provider,
-                                                             bool enabled)
+    void ClientConnection::onScrobblingProviderEnabledChanged(ScrobblingProvider provider,
+                                                              bool enabled)
     {
         auto userId = _serverInterface->userLoggedIn();
         sendScrobblingProviderEnabledChangeMessage(userId, provider, enabled);
     }
 
-    void ConnectedClient::onHashAvailabilityChanged(QVector<FileHashWithId> available,
-                                                    QVector<FileHashWithId> unavailable)
+    void ClientConnection::onHashAvailabilityChanged(QVector<FileHashWithId> available,
+                                                     QVector<FileHashWithId> unavailable)
     {
         sendTrackAvailabilityBatchMessage(available, unavailable);
     }
 
-    void ConnectedClient::onHashInfoChanged(QVector<CollectionTrackInfo> changes)
+    void ClientConnection::onHashInfoChanged(QVector<CollectionTrackInfo> changes)
     {
         sendTrackInfoBatchMessage(0, true, changes);
     }
 
-    void ConnectedClient::onCollectionTrackInfoCompleted(uint clientReference)
+    void ClientConnection::onCollectionTrackInfoCompleted(uint clientReference)
     {
         sendSuccessMessage(clientReference, 0);
     }
 
-    void ConnectedClient::sendServerNameMessage()
+    void ClientConnection::sendServerNameMessage()
     {
         quint8 type = 0; // TODO : type
         auto name = _serverInterface->getServerCaption();
@@ -1760,14 +1762,14 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendServerHealthMessageIfNotEverythingOkay()
+    void ClientConnection::sendServerHealthMessageIfNotEverythingOkay()
     {
         if (!_serverHealthMonitor->anyProblem()) return;
 
         sendServerHealthMessage();
     }
 
-    void ConnectedClient::sendServerHealthMessage()
+    void ClientConnection::sendServerHealthMessage()
     {
         /* only send it if the client will understand it */
         if (_clientProtocolNo < 10) return;
@@ -1787,7 +1789,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendServerClockMessage()
+    void ClientConnection::sendServerClockMessage()
     {
         /* only send it if the client will understand it */
         if (_clientProtocolNo < 16)
@@ -1804,10 +1806,10 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendScrobblingProviderInfoMessage(quint32 userId,
-                                                            ScrobblingProvider provider,
-                                                            ScrobblerStatus status,
-                                                            bool enabled)
+    void ClientConnection::sendScrobblingProviderInfoMessage(quint32 userId,
+                                                             ScrobblingProvider provider,
+                                                             ScrobblerStatus status,
+                                                             bool enabled)
     {
         /* only send it if the client will understand it */
         if (_extensionsOther.isNotSupported(NetworkProtocolExtension::Scrobbling, 1))
@@ -1829,9 +1831,9 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendScrobblerStatusChangedMessage(quint32 userId,
-                                                            ScrobblingProvider provider,
-                                                            ScrobblerStatus newStatus)
+    void ClientConnection::sendScrobblerStatusChangedMessage(quint32 userId,
+                                                             ScrobblingProvider provider,
+                                                             ScrobblerStatus newStatus)
     {
         /* only send it if the client will understand it */
         if (_extensionsOther.isNotSupported(NetworkProtocolExtension::Scrobbling, 1))
@@ -1848,7 +1850,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendScrobblingProviderEnabledChangeMessage(quint32 userId,
+    void ClientConnection::sendScrobblingProviderEnabledChangeMessage(quint32 userId,
                                                               ScrobblingProvider provider,
                                                               bool enabled)
     {
@@ -1867,7 +1869,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendDelayedStartInfoMessage()
+    void ClientConnection::sendDelayedStartInfoMessage()
     {
         /* only send it if the client will understand it */
         if (_clientProtocolNo < 21)
@@ -1895,7 +1897,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendIndexationStatusMessage(
+    void ClientConnection::sendIndexationStatusMessage(
         StartStopEventStatus fullIndexationStatus,
         StartStopEventStatus quickScanForNewFilesStatus)
     {
@@ -1913,20 +1915,20 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendSuccessMessage(quint32 clientReference, quint32 intData)
+    void ClientConnection::sendSuccessMessage(quint32 clientReference, quint32 intData)
     {
         sendResultMessage(ResultMessageErrorCode::NoError, clientReference, intData);
     }
 
-    void ConnectedClient::sendSuccessMessage(quint32 clientReference, quint32 intData,
-                                             QByteArray const& blobData)
+    void ClientConnection::sendSuccessMessage(quint32 clientReference, quint32 intData,
+                                              QByteArray const& blobData)
     {
         sendResultMessage(ResultMessageErrorCode::NoError, clientReference, intData,
                           blobData);
     }
 
-    void ConnectedClient::sendScrobblingResultMessage(ScrobblingResultMessageCode code,
-                                                      quint32 clientReference)
+    void ClientConnection::sendScrobblingResultMessage(ScrobblingResultMessageCode code,
+                                                       quint32 clientReference)
     {
         auto extensionId =
             _extensionsThis.getExtensionId(NetworkProtocolExtension::Scrobbling);
@@ -1934,7 +1936,8 @@ namespace PMP::Server
         sendExtensionResultMessage(extensionId, quint8(code), clientReference);
     }
 
-    void ConnectedClient::sendResultMessage(const Result& result, quint32 clientReference)
+    void ClientConnection::sendResultMessage(const Result& result,
+                                             quint32 clientReference)
     {
         switch (result.code())
         {
@@ -2022,22 +2025,22 @@ namespace PMP::Server
         sendResultMessage(ResultMessageErrorCode::UnknownError, clientReference);
     }
 
-    void ConnectedClient::sendResultMessage(ResultMessageErrorCode errorType,
-                                            quint32 clientReference)
+    void ClientConnection::sendResultMessage(ResultMessageErrorCode errorType,
+                                             quint32 clientReference)
     {
         return sendResultMessage(errorType, clientReference, 0);
     }
 
-    void ConnectedClient::sendResultMessage(ResultMessageErrorCode errorType,
-                                            quint32 clientReference, quint32 intData)
+    void ClientConnection::sendResultMessage(ResultMessageErrorCode errorType,
+                                             quint32 clientReference, quint32 intData)
     {
         QByteArray data; /* empty data */
         sendResultMessage(errorType, clientReference, intData, data);
     }
 
-    void ConnectedClient::sendResultMessage(ResultMessageErrorCode errorType,
-                                            quint32 clientReference, quint32 intData,
-                                            QByteArray const& blobData)
+    void ClientConnection::sendResultMessage(ResultMessageErrorCode errorType,
+                                             quint32 clientReference, quint32 intData,
+                                             QByteArray const& blobData)
     {
         QByteArray message;
         message.reserve(2 + 2 + 4 + 4 + blobData.size());
@@ -2051,9 +2054,9 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendExtensionResultMessage(quint8 extensionId,
-                                                     quint8 resultCode,
-                                                     quint32 clientReference)
+    void ClientConnection::sendExtensionResultMessage(quint8 extensionId,
+                                                      quint8 resultCode,
+                                                      quint32 clientReference)
     {
         if (_clientProtocolNo < 23 /* client does not support this message */
             || extensionId == 0 /* OR extension not supported by the client */)
@@ -2071,7 +2074,7 @@ namespace PMP::Server
         sendBinaryMessage(message);
     }
 
-    void ConnectedClient::sendExtensionResultMessageAsRegularResultMessage(
+    void ClientConnection::sendExtensionResultMessageAsRegularResultMessage(
                                                                 quint8 extensionId,
                                                                 quint8 resultCode,
                                                                 quint32 clientReference)
@@ -2087,14 +2090,14 @@ namespace PMP::Server
             sendResultMessage(ResultMessageErrorCode::UnknownError, clientReference);
     }
 
-    void ConnectedClient::sendNonFatalInternalErrorResultMessage(quint32 clientReference)
+    void ClientConnection::sendNonFatalInternalErrorResultMessage(quint32 clientReference)
     {
         sendResultMessage(ResultMessageErrorCode::NonFatalInternalServerError,
                           clientReference, 0);
     }
 
-    void ConnectedClient::serverHealthChanged(bool databaseUnavailable,
-                                              bool sslLibrariesMissing)
+    void ClientConnection::serverHealthChanged(bool databaseUnavailable,
+                                               bool sslLibrariesMissing)
     {
         Q_UNUSED(databaseUnavailable)
         Q_UNUSED(sslLibrariesMissing)
@@ -2102,13 +2105,13 @@ namespace PMP::Server
         sendServerHealthMessage();
     }
 
-    void ConnectedClient::serverSettingsReloadResultEvent(uint clientReference,
+    void ClientConnection::serverSettingsReloadResultEvent(uint clientReference,
                                                          ResultMessageErrorCode errorCode)
     {
         sendResultMessage(errorCode, clientReference);
     }
 
-    void ConnectedClient::onFullIndexationStatusEvent(StartStopEventStatus status)
+    void ClientConnection::onFullIndexationStatusEvent(StartStopEventStatus status)
     {
         if (_clientProtocolNo >= 26)
         {
@@ -2125,7 +2128,7 @@ namespace PMP::Server
         }
     }
 
-    void ConnectedClient::onQuickScanForNewFilesStatusEvent(StartStopEventStatus status)
+    void ClientConnection::onQuickScanForNewFilesStatusEvent(StartStopEventStatus status)
     {
         if (_clientProtocolNo < 26)
             return; /* client will not understand this message */
@@ -2133,36 +2136,36 @@ namespace PMP::Server
         sendIndexationStatusMessage(StartStopEventStatus::Undefined, status);
     }
 
-    void ConnectedClient::volumeChanged(int volume)
+    void ClientConnection::volumeChanged(int volume)
     {
         Q_UNUSED(volume)
 
         sendVolumeMessage();
     }
 
-    void ConnectedClient::onDynamicModeStatusEvent(StartStopEventStatus dynamicModeStatus,
-                                                   int noRepetitionSpanSeconds)
+    void ClientConnection::onDynamicModeStatusEvent(StartStopEventStatus dynamicModeStatus,
+                                                    int noRepetitionSpanSeconds)
     {
         sendDynamicModeStatusMessage(dynamicModeStatus, noRepetitionSpanSeconds);
     }
 
-    void ConnectedClient::onDynamicModeWaveStatusEvent(StartStopEventStatus waveStatus,
-                                                       quint32 user,
-                                                       int waveDeliveredCount,
-                                                       int waveTotalCount)
+    void ClientConnection::onDynamicModeWaveStatusEvent(StartStopEventStatus waveStatus,
+                                                        quint32 user,
+                                                        int waveDeliveredCount,
+                                                        int waveTotalCount)
     {
         sendGeneratorWaveStatusMessage(waveStatus, user,
                                        waveDeliveredCount, waveTotalCount);
     }
 
-    void ConnectedClient::onUserPlayingForChanged(quint32 user)
+    void ClientConnection::onUserPlayingForChanged(quint32 user)
     {
         Q_UNUSED(user)
 
         sendUserPlayingForModeMessage();
     }
 
-    void ConnectedClient::playerStateChanged(ServerPlayerState state)
+    void ClientConnection::playerStateChanged(ServerPlayerState state)
     {
         if (_binaryMode)
         {
@@ -2184,7 +2187,7 @@ namespace PMP::Server
         }
     }
 
-    void ConnectedClient::currentTrackChanged(QSharedPointer<QueueEntry const> entry)
+    void ClientConnection::currentTrackChanged(QSharedPointer<QueueEntry const> entry)
     {
         if (_binaryMode)
         {
@@ -2213,13 +2216,13 @@ namespace PMP::Server
         );
     }
 
-    void ConnectedClient::newHistoryEntry(QSharedPointer<RecentHistoryEntry> entry)
+    void ClientConnection::newHistoryEntry(QSharedPointer<RecentHistoryEntry> entry)
     {
         if (_binaryMode)
             sendNewHistoryEntryMessage(entry);
     }
 
-    void ConnectedClient::trackPositionChanged(qint64 position)
+    void ClientConnection::trackPositionChanged(qint64 position)
     {
         Q_UNUSED(position)
 
@@ -2232,7 +2235,7 @@ namespace PMP::Server
         //sendTextCommand("position " + QString::number(position));
     }
 
-    void ConnectedClient::onDelayedStartActiveChanged()
+    void ClientConnection::onDelayedStartActiveChanged()
     {
         if (_clientProtocolNo >= 21 && _serverInterface->delayedStartActive())
             sendDelayedStartInfoMessage();
@@ -2240,7 +2243,7 @@ namespace PMP::Server
             sendPlayerStateMessage();
     }
 
-    void ConnectedClient::sendTextualQueueInfo()
+    void ClientConnection::sendTextualQueueInfo()
     {
         PlayerQueue& queue = _player->queue();
         const auto queueContent = queue.entries(0, 10);
@@ -2293,29 +2296,29 @@ namespace PMP::Server
         sendTextCommand(command);
     }
 
-    void ConnectedClient::schedulePlayerStateNotification()
+    void ClientConnection::schedulePlayerStateNotification()
     {
         if (_pendingPlayerStatus) return;
 
         _pendingPlayerStatus = true;
-        QTimer::singleShot(25, this, &ConnectedClient::sendStateInfoAfterTimeout);
+        QTimer::singleShot(25, this, &ClientConnection::sendStateInfoAfterTimeout);
     }
 
-    void ConnectedClient::queueEntryRemoved(qint32 offset, quint32 queueID)
+    void ClientConnection::queueEntryRemoved(qint32 offset, quint32 queueID)
     {
         sendQueueEntryRemovedMessage(offset, queueID);
         schedulePlayerStateNotification(); /* queue length changed, notify after delay */
     }
 
-    void ConnectedClient::queueEntryAddedWithoutReference(qint32 index, quint32 queueId)
+    void ClientConnection::queueEntryAddedWithoutReference(qint32 index, quint32 queueId)
     {
         sendQueueEntryAddedMessage(index, queueId);
 
         schedulePlayerStateNotification(); /* queue length changed, notify after delay */
     }
 
-    void ConnectedClient::queueEntryAddedWithReference(qint32 index, quint32 queueId,
-                                                       quint32 clientReference)
+    void ClientConnection::queueEntryAddedWithReference(qint32 index, quint32 queueId,
+                                                        quint32 clientReference)
     {
         if (_clientProtocolNo >= 9)
         {
@@ -2329,13 +2332,13 @@ namespace PMP::Server
         schedulePlayerStateNotification(); /* queue length changed, notify after delay */
     }
 
-    void ConnectedClient::queueEntryMoved(quint32 fromOffset, quint32 toOffset,
-                                          quint32 queueID)
+    void ClientConnection::queueEntryMoved(quint32 fromOffset, quint32 toOffset,
+                                           quint32 queueID)
     {
         sendQueueEntryMovedMessage(fromOffset, toOffset, queueID);
     }
 
-    void ConnectedClient::readBinaryCommands()
+    void ClientConnection::readBinaryCommands()
     {
         char lengthBytes[4];
 
@@ -2366,7 +2369,7 @@ namespace PMP::Server
         }
     }
 
-    void ConnectedClient::handleBinaryMessage(QByteArray const& message)
+    void ClientConnection::handleBinaryMessage(QByteArray const& message)
     {
         if (message.length() < 2)
         {
@@ -2390,8 +2393,8 @@ namespace PMP::Server
         }
     }
 
-    void ConnectedClient::handleStandardBinaryMessage(ClientMessageType messageType,
-                                                      QByteArray const& message)
+    void ClientConnection::handleStandardBinaryMessage(ClientMessageType messageType,
+                                                       QByteArray const& message)
     {
         switch (messageType)
         {
@@ -2494,8 +2497,8 @@ namespace PMP::Server
                  << "with length" << message.length();
     }
 
-    void ConnectedClient::handleExtensionMessage(quint8 extensionId, quint8 messageType,
-                                                 QByteArray const& message)
+    void ClientConnection::handleExtensionMessage(quint8 extensionId, quint8 messageType,
+                                                  QByteArray const& message)
     {
         /* parse extensions here */
 
@@ -2533,7 +2536,7 @@ namespace PMP::Server
                    << "; extension: " << toString(extension);
     }
 
-    void ConnectedClient::parseKeepAliveMessage(const QByteArray& message)
+    void ClientConnection::parseKeepAliveMessage(const QByteArray& message)
     {
         if (message.length() != 4)
             return; /* invalid message */
@@ -2543,7 +2546,7 @@ namespace PMP::Server
         sendKeepAliveReply(blob);
     }
 
-    void ConnectedClient::parseClientProtocolExtensionsMessage(QByteArray const& message)
+    void ClientConnection::parseClientProtocolExtensionsMessage(QByteArray const& message)
     {
         auto supportMapOrNull =
             NetworkProtocolExtensionMessages::parseExtensionSupportMessage(message);
@@ -2552,7 +2555,7 @@ namespace PMP::Server
             _extensionsOther = supportMapOrNull.value();
     }
 
-    void ConnectedClient::parseSingleByteActionMessage(const QByteArray& message)
+    void ClientConnection::parseSingleByteActionMessage(const QByteArray& message)
     {
         if (message.length() != 3)
             return; /* invalid message */
@@ -2561,7 +2564,7 @@ namespace PMP::Server
         handleSingleByteAction(actionType);
     }
 
-    void ConnectedClient::parseParameterlessActionMessage(const QByteArray& message)
+    void ClientConnection::parseParameterlessActionMessage(const QByteArray& message)
     {
         if (message.length() != 8)
             return; /* invalid message */
@@ -2577,7 +2580,7 @@ namespace PMP::Server
         handleParameterlessAction(action, clientReference);
     }
 
-    void ConnectedClient::parseInitiateNewUserAccountMessage(const QByteArray& message)
+    void ClientConnection::parseInitiateNewUserAccountMessage(const QByteArray& message)
     {
         if (message.length() <= 8)
             return; /* invalid message */
@@ -2612,7 +2615,7 @@ namespace PMP::Server
         }
     }
 
-    void ConnectedClient::parseFinishNewUserAccountMessage(const QByteArray& message)
+    void ClientConnection::parseFinishNewUserAccountMessage(const QByteArray& message)
     {
         if (message.length() <= 8)
             return; /* invalid message */
@@ -2681,7 +2684,7 @@ namespace PMP::Server
         }
     }
 
-    void ConnectedClient::parseInitiateLoginMessage(const QByteArray& message)
+    void ClientConnection::parseInitiateLoginMessage(const QByteArray& message)
     {
         if (message.length() <= 8)
             return; /* invalid message */
@@ -2726,7 +2729,7 @@ namespace PMP::Server
         sendUserLoginSaltMessage(login, userSalt, sessionSalt);
     }
 
-    void ConnectedClient::parseFinishLoginMessage(const QByteArray& message)
+    void ClientConnection::parseFinishLoginMessage(const QByteArray& message)
     {
         if (message.length() <= 12)
             return; /* invalid message */
@@ -2811,7 +2814,7 @@ namespace PMP::Server
         }
     }
 
-    void ConnectedClient::parseActivateDelayedStartRequest(const QByteArray& message)
+    void ClientConnection::parseActivateDelayedStartRequest(const QByteArray& message)
     {
         if (message.length() != 16)
             return; /* invalid message */
@@ -2826,7 +2829,7 @@ namespace PMP::Server
         sendResultMessage(result, clientReference);
     }
 
-    void ConnectedClient::parsePlayerSeekRequestMessage(const QByteArray& message)
+    void ClientConnection::parsePlayerSeekRequestMessage(const QByteArray& message)
     {
         if (message.length() != 14)
             return; /* invalid message */
@@ -2845,7 +2848,7 @@ namespace PMP::Server
         _serverInterface->seekTo(position);
     }
 
-    void ConnectedClient::parseQueueEntryInfoRequestMessage(const QByteArray& message)
+    void ClientConnection::parseQueueEntryInfoRequestMessage(const QByteArray& message)
     {
         if (message.length() != 6)
             return; /* invalid message */
@@ -2860,7 +2863,8 @@ namespace PMP::Server
         sendQueueEntryInfoMessage(queueID);
     }
 
-    void ConnectedClient::parseBulkQueueEntryInfoRequestMessage(const QByteArray& message)
+    void ClientConnection::parseBulkQueueEntryInfoRequestMessage(
+        const QByteArray& message)
     {
         if (message.length() < 6 || (message.length() - 2) % 4 != 0)
             return; /* invalid message */
@@ -2884,7 +2888,8 @@ namespace PMP::Server
         sendQueueEntryInfoMessage(QIDs);
     }
 
-    void ConnectedClient::parseBulkQueueEntryHashRequestMessage(const QByteArray& message)
+    void ClientConnection::parseBulkQueueEntryHashRequestMessage(
+        const QByteArray& message)
     {
         if (message.length() < 8 || (message.length() - 4) % 4 != 0)
             return; /* invalid message */
@@ -2918,7 +2923,7 @@ namespace PMP::Server
         sendQueueEntryHashMessage(queueIds, result);
     }
 
-    void ConnectedClient::parsePossibleFilenamesForQueueEntryRequestMessage(
+    void ClientConnection::parsePossibleFilenamesForQueueEntryRequestMessage(
                                                                 const QByteArray& message)
     {
         if (message.length() != 6)
@@ -2939,7 +2944,7 @@ namespace PMP::Server
             );
     }
 
-    void ConnectedClient::parseQueueFetchRequestMessage(const QByteArray& message)
+    void ClientConnection::parseQueueFetchRequestMessage(const QByteArray& message)
     {
         if (message.length() != 7)
             return; /* invalid message */
@@ -2959,8 +2964,8 @@ namespace PMP::Server
         sendQueueContentMessage(startOffset, length);
     }
 
-    void ConnectedClient::parseAddHashToQueueRequest(const QByteArray& message,
-                                                     ClientMessageType messageType)
+    void ClientConnection::parseAddHashToQueueRequest(const QByteArray& message,
+                                                      ClientMessageType messageType)
     {
         bool canUseTrackId = _clientProtocolNo >= 28;
 
@@ -3015,7 +3020,7 @@ namespace PMP::Server
         }
     }
 
-    void ConnectedClient::parseInsertSpecialQueueItemRequest(QByteArray const& message)
+    void ClientConnection::parseInsertSpecialQueueItemRequest(QByteArray const& message)
     {
         qDebug() << "received 'insert special queue item' request";
 
@@ -3051,7 +3056,7 @@ namespace PMP::Server
             sendResultMessage(result, clientReference);
     }
 
-    void ConnectedClient::parseInsertHashIntoQueueRequest(const QByteArray& message)
+    void ClientConnection::parseInsertHashIntoQueueRequest(const QByteArray& message)
     {
         bool canUseTrackId = _clientProtocolNo >= 28;
 
@@ -3103,7 +3108,7 @@ namespace PMP::Server
         }
     }
 
-    void ConnectedClient::parseQueueEntryRemovalRequest(QByteArray const& message)
+    void ClientConnection::parseQueueEntryRemovalRequest(QByteArray const& message)
     {
         if (message.length() != 6)
             return; /* invalid message */
@@ -3119,7 +3124,7 @@ namespace PMP::Server
         _serverInterface->removeQueueEntry(queueID);
     }
 
-    void ConnectedClient::parseQueueEntryDuplicationRequest(QByteArray const& message)
+    void ClientConnection::parseQueueEntryDuplicationRequest(QByteArray const& message)
     {
         qDebug() << "received 'duplicate queue entry' request";
 
@@ -3138,7 +3143,7 @@ namespace PMP::Server
             sendResultMessage(result, clientReference);
     }
 
-    void ConnectedClient::parseQueueEntryMoveRequestMessage(const QByteArray& message)
+    void ClientConnection::parseQueueEntryMoveRequestMessage(const QByteArray& message)
     {
         if (message.length() != 8)
             return; /* invalid message */
@@ -3154,7 +3159,7 @@ namespace PMP::Server
         _serverInterface->moveQueueEntry(queueID, move);
     }
 
-    void ConnectedClient::parseHashUserDataRequest(const QByteArray& message)
+    void ClientConnection::parseHashUserDataRequest(const QByteArray& message)
     {
         if (message.length() <= 2 + 2 + 4)
             return; /* invalid message */
@@ -3216,7 +3221,7 @@ namespace PMP::Server
         }
     }
 
-    void ConnectedClient::parseTrackServerIdRequest(const QByteArray &message)
+    void ClientConnection::parseTrackServerIdRequest(const QByteArray& message)
     {
         if (message.length() != 2 + 2 + 4 + NetworkProtocol::FILEHASH_BYTECOUNT)
             return; /* invalid message */
@@ -3245,7 +3250,7 @@ namespace PMP::Server
         sendTrackServerIdMessage(clientReference, trackId);
     }
 
-    void ConnectedClient::parseHashInfoRequest(const QByteArray& message)
+    void ClientConnection::parseHashInfoRequest(const QByteArray& message)
     {
         if (message.length() != 4 + 4 + NetworkProtocol::FILEHASH_BYTECOUNT)
             return; /* invalid message */
@@ -3273,7 +3278,7 @@ namespace PMP::Server
         );
     }
 
-    void ConnectedClient::parseTrackInfoRequest(const QByteArray &message)
+    void ClientConnection::parseTrackInfoRequest(const QByteArray& message)
     {
         if (message.length() != 4 + 4 + 8)
             return; /* invalid message */
@@ -3294,7 +3299,7 @@ namespace PMP::Server
         );
     }
 
-    void ConnectedClient::parsePersonalHistoryRequest(const QByteArray& message)
+    void ClientConnection::parsePersonalHistoryRequest(const QByteArray& message)
     {
         bool withTrackServerIdInsteadOfHash = _clientProtocolNo >= 29;
 
@@ -3359,7 +3364,7 @@ namespace PMP::Server
         }
     }
 
-    void ConnectedClient::parsePlayerHistoryRequest(const QByteArray& message)
+    void ClientConnection::parsePlayerHistoryRequest(const QByteArray& message)
     {
         qDebug() << "received player history list request";
 
@@ -3373,7 +3378,7 @@ namespace PMP::Server
         sendQueueHistoryMessage(limit);
     }
 
-    void ConnectedClient::parseCurrentUserScrobblingProviderInfoRequestMessage(
+    void ClientConnection::parseCurrentUserScrobblingProviderInfoRequestMessage(
                                                                 QByteArray const& message)
     {
         qDebug() << "received request for info about the user's scrobbling providers";
@@ -3388,7 +3393,7 @@ namespace PMP::Server
         _serverInterface->requestScrobblingInfo();
     }
 
-    void ConnectedClient::parseUserScrobblingEnableDisableRequest(
+    void ClientConnection::parseUserScrobblingEnableDisableRequest(
                                                                 QByteArray const& message)
     {
         qDebug() << "received user scrobbling enable/disable request";
@@ -3404,7 +3409,7 @@ namespace PMP::Server
         _serverInterface->setScrobblingProviderEnabled(provider, enabled);
     }
 
-    void ConnectedClient::parseScrobblingAuthenticationRequestMessage(
+    void ClientConnection::parseScrobblingAuthenticationRequestMessage(
                                                                 const QByteArray& message)
     {
         qDebug() << "received scrobbling authentication request";
@@ -3455,7 +3460,7 @@ namespace PMP::Server
         );
     }
 
-    void ConnectedClient::parseGeneratorNonRepetitionChangeMessage(
+    void ClientConnection::parseGeneratorNonRepetitionChangeMessage(
                                                                 const QByteArray& message)
     {
         if (message.length() != 6)
@@ -3473,7 +3478,7 @@ namespace PMP::Server
         _serverInterface->setTrackRepetitionAvoidanceSeconds(intervalSeconds);
     }
 
-    void ConnectedClient::parseCollectionFetchRequestMessage(const QByteArray& message)
+    void ClientConnection::parseCollectionFetchRequestMessage(const QByteArray& message)
     {
         if (message.length() != 8)
             return; /* invalid message */
@@ -3492,7 +3497,7 @@ namespace PMP::Server
         handleCollectionFetchRequest(clientReference);
     }
 
-    void ConnectedClient::handleSingleByteAction(quint8 action)
+    void ClientConnection::handleSingleByteAction(quint8 action)
     {
         /* actions 100-200 represent a SET VOLUME command */
         if (action >= 100 && action <= 200)
@@ -3624,8 +3629,8 @@ namespace PMP::Server
         }
     }
 
-    void ConnectedClient::handleParameterlessAction(ParameterlessActionCode code,
-                                                    quint32 clientReference)
+    void ClientConnection::handleParameterlessAction(ParameterlessActionCode code,
+                                                     quint32 clientReference)
     {
         switch (code)
         {
@@ -3671,21 +3676,21 @@ namespace PMP::Server
         sendResultMessage(ResultMessageErrorCode::UnknownAction, clientReference);
     }
 
-    void ConnectedClient::handleCollectionFetchRequest(uint clientReference)
+    void ClientConnection::handleCollectionFetchRequest(uint clientReference)
     {
         auto sender =
             new CollectionSender(this, clientReference, &_player->resolver());
 
         connect(sender, &CollectionSender::sendCollectionList,
-                this, &ConnectedClient::onCollectionTrackInfoBatchToSend);
+                this, &ClientConnection::onCollectionTrackInfoBatchToSend);
 
         connect(sender, &CollectionSender::allSent,
-                this, &ConnectedClient::onCollectionTrackInfoCompleted);
+                this, &ClientConnection::onCollectionTrackInfoCompleted);
     }
 
     /* =============================== CollectionSender =============================== */
 
-    CollectionSender::CollectionSender(ConnectedClient* connection, uint clientReference,
+    CollectionSender::CollectionSender(ClientConnection* connection, uint clientReference,
                                        Resolver *resolver)
      : QObject(connection), _clientRef(clientReference), _resolver(resolver),
        _currentIndex(0)

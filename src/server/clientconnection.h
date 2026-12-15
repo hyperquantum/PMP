@@ -17,8 +17,8 @@
     with PMP.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-#ifndef PMP_SERVER_CONNECTEDCLIENT_H
-#define PMP_SERVER_CONNECTEDCLIENT_H
+#ifndef PMP_SERVER_CLIENTCONNECTION_H
+#define PMP_SERVER_CLIENTCONNECTION_H
 
 #include "common/filehash.h"
 #include "common/networkprotocol.h"
@@ -57,16 +57,19 @@ namespace PMP::Server
     class ServerHealthMonitor;
     class Users;
 
-    class ConnectedClient : public QObject
+    class ClientConnection : public QObject
     {
         Q_OBJECT
     public:
-        ConnectedClient(QTcpSocket* socket, ServerInterface* serverInterface,
-                        Player* player, Users* users,
-                        CollectionMonitor* collectionMonitor,
-                        ServerHealthMonitor* serverHealthMonitor, Scrobbling* scrobbling);
+        ClientConnection(QTcpSocket* socket,
+                         ServerInterface* serverInterface,
+                         Player* player,
+                         Users* users,
+                         CollectionMonitor* collectionMonitor,
+                         ServerHealthMonitor* serverHealthMonitor,
+                         Scrobbling* scrobbling);
 
-        ~ConnectedClient();
+        ~ClientConnection();
 
     private Q_SLOTS:
         void terminateConnection();
@@ -292,7 +295,7 @@ namespace PMP::Server
     {
         Q_OBJECT
     public:
-        CollectionSender(ConnectedClient* connection, uint clientReference,
+        CollectionSender(ClientConnection* connection, uint clientReference,
                          Resolver* resolver);
 
     Q_SIGNALS:

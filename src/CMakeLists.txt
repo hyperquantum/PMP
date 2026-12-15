@@ -113,7 +113,7 @@ set(PMP_SERVER_SOURCES
     server/audiodevices.cpp
     server/clientconnectionfactory.cpp
     server/collectionmonitor.cpp
-    server/connectedclient.cpp
+    server/clientconnection.cpp
     server/database.cpp
     server/delayedstart.cpp
     server/dynamicmodecriteria.cpp
@@ -157,8 +157,8 @@ set(PMP_SERVER_SOURCES
 set(PMP_SERVER_HEADERS
     server/analyzer.h
     server/audiodevices.h
+    server/clientconnection.h
     server/collectionmonitor.h
-    server/connectedclient.h
     server/delayedstart.h
     server/dynamictrackgenerator.h
     server/filefinder.h

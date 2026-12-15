@@ -26,8 +26,8 @@ QT_FORWARD_DECLARE_CLASS(QTcpSocket)
 
 namespace PMP::Server
 {
+    class ClientConnection;
     class CollectionMonitor;
-    class ConnectedClient;
     class DelayedStart;
     class Generator;
     class HashIdRegistrar;
@@ -57,7 +57,7 @@ namespace PMP::Server
                                 Scrobbling* scrobbling,
                                 DelayedStart* delayedStart);
 
-        ConnectedClient* createClientConnection(QTcpSocket* connection);
+        ClientConnection* createClientConnection(QTcpSocket* connection);
 
     private:
         ServerSettings* _settings;
