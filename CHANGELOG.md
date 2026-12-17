@@ -6,16 +6,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 ### Added
-- Support for dark mode (requires at least Qt 6.5)
+- Support for dark mode; this requires at least Qt 6.5.
 - Search dialog for quick track lookups.
+- Music collection: number of filters is now dynamic.
+- Music collection: most filters can now be edited.
+- Music collection: each filter now has a reset and a delete button.
+- Music collection: highlight criterium now has a reset button.
+- Music collection: new filter "available".
+- Music collection: new filters "in the queue" and "not in the queue".
+- Music collection: new filter "with title".
+- Music collection: new filter "with artist".
+- Music collection: new filter "with album".
 - Server will now print a warning to the log and the console if a music path is not found.
+- Hash tool: support for --version and --help.
+- Installation rules in CMake.
+- Basic Debian package generation with CPack.
 
 ### Changed
+- Music collection: filter "no longer available" renamed to "unavailable".
+- Track info dialog title now contains track title and artist.
+- Track info dialog is now a modeless window.
+- Track info dialog now saves/restores its position when closing/opening.
+- Network traffic is decreased by switching from track hashes to track identifiers.
 - Command-line remote: will now only print a brief usage text upon an error. Only "--help" will now result in the detailed usage text.
+- Hash tool: default output is now only the hash; use --verbose or -v for full output.
 - PMP now requires a C++20 compiler.
 - PMP now requires Qt 6.2 or later.
 
+### Removed
+- MP3 preprocessing mechanism
+
 ### Fixed
+- Track refresh bugs in queue caused by off-by-one errors.
+- Bug in connection keep-alive mechanism that caused disconnects when waking up after sleep.
+- Bug where track never seems to end on Linux.
+- Leaking sensitive Last.fm data to the logs.
+- Log size increasing rapidly when music collection is nearly or completely empty.
+- Connection screen: "servers found automatically" not disabled during a connection attempt.
 
 ## 0.3.0 - 2024-09-29
 ### Added
