@@ -16,9 +16,15 @@
 # with PMP.  If not, see <http://www.gnu.org/licenses/>.
 
 # define version information
+
+# major, minor, and patch version
 set(PMP_VERSION_MAJOR 0)
 set(PMP_VERSION_MINOR 4)
 set(PMP_VERSION_PATCH 0)
+
+# Optional version suffix, including the leading hyphen.
+# Examples: "", "-dev", "-beta2"
+set(PMP_VERSION_SUFFIX "")
 
 # define branding information
 set(PMP_PRODUCT_NAME "Party Music Player")
@@ -33,6 +39,10 @@ set(PMP_COPYRIGHT_YEARS "2014-2026")
 set(
     PMP_VERSION_MAJORMINORPATCH
     ${PMP_VERSION_MAJOR}.${PMP_VERSION_MINOR}.${PMP_VERSION_PATCH}
+)
+set(
+    PMP_VERSION_FULL
+    "${PMP_VERSION_MAJORMINORPATCH}${PMP_VERSION_SUFFIX}"
 )
 
 if(${PMP_VERSION_PATCH} EQUAL "0")
@@ -77,6 +87,7 @@ else()
     message(STATUS "Source code not under version control")
 endif()
 
+message(STATUS "PMP version (full): ${PMP_VERSION_FULL}")
 message(STATUS "PMP version (display): ${PMP_VERSION_DISPLAY}")
 message(STATUS "VCS branch:   ${VCS_BRANCH}")
 message(STATUS "VCS revision: ${VCS_REVISION_LONG}")

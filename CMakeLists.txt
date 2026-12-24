@@ -48,6 +48,12 @@ enable_testing()
 set (CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(PMPVersion)
 
+configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/PMPVersion.txt.in"
+    "${CMAKE_BINARY_DIR}/PMP_VERSION.txt"
+    @ONLY
+)
+
 # find Qt 6
 find_package(Qt6 6.2.0
     COMPONENTS Core Widgets Network Sql Xml Multimedia REQUIRED
