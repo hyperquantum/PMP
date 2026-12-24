@@ -33,7 +33,7 @@ ECHO(
 
 :: determine absolute paths of this script and the PMP sources
 SET scriptdir=%~dp0
-CD %scriptdir%
+CD /D "%scriptdir%"
 CD ..
 SET pmpsrcdir=%cd%
 
@@ -181,7 +181,7 @@ ECHO(
 :: create ZIP archive
 ECHO Creating ZIP file...
 CD "%pmpsrcdir%\%zip_staging_dir%"
-"%TOOL_7Z_BIN_DIR%\7z.exe" a -tzip "%zip_file_name%" %zip_root_dir%"
+"%TOOL_7Z_BIN_DIR%\7z.exe" a -tzip "%zip_file_name%" "%zip_root_dir%"
 CD "%pmpsrcdir%"
 MOVE "%zip_staging_dir%\%zip_file_name%" . >NUL
 RD /q /s "%zip_staging_dir%"
