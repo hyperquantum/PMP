@@ -5,6 +5,13 @@
 :: It will use vcpkg to install dependencies and then build and package PMP.
 :: The final output is a ZIP archive containing the binaries.
 ::
+:: Possible arguments to the script:
+::    -clean                    Clean up from previous runs first
+::    -release                  For official releases
+::    -suffix name_of_suffix    Add version suffix; e.g. "dev" or "beta2"
+::
+:: The version suffix will be prepended with a dash automatically.
+::
 :: PREREQUISITES:
 ::  - CMake installed
 ::  - 7-Zip installed
