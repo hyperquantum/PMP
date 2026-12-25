@@ -31,11 +31,57 @@ ECHO #   x64-windows PMP release script   #
 ECHO #                                    #
 ECHO(
 
-:: determine absolute paths of this script and the PMP sources
-SET scriptdir=%~dp0
-CD /D "%scriptdir%"
-CD ..
-SET pmpsrcdir=%cd%
+:: Capture script directory
+SET "scriptdir=%~dp0"
+
+:: Default settings
+SET clean_build=0
+SET "release_build=OFF"
+SET "version_suffix="
+SET "version_suffix_specified=0"
+
+:: Parse command-line arguments
+:PARSE_ARGS
+IF "%~1"=="" GOTO :ARGS_DONE
+
+IF /I "%~1"=="-clean" GOTO :ARG_CLEAN
+IF /I "%~1"=="-release" GOTO :ARG_RELEASE
+IF /I "%~1"=="-suffix" GOTO :ARG_SUFFIX
+
+ECHO ERROR: Unknown argument: %~1
+EXIT /B 1
+
+:ARG_CLEAN
+SET clean_build=1
+SHIFT
+GOTO :PARSE_ARGS
+
+:ARG_RELEASE
+SET release_build=ON
+SHIFT
+GOTO :PARSE_ARGS
+
+:ARG_SUFFIX
+SHIFT
+IF "%~1"=="" (
+    ECHO ERROR: Missing suffix after -suffix.
+    EXIT /B 1
+)
+SET "version_suffix=%~1"
+SET "version_suffix_specified=1"
+SHIFT
+GOTO :PARSE_ARGS
+
+:ARGS_DONE
+
+IF "%version_suffix_specified%"=="0" IF "%release_build%"=="OFF" (
+    SET "version_suffix=dev"
+)
+
+:: determine PMP source directory
+FOR %%I IN ("%scriptdir%..") DO SET "pmpsrcdir=%%~fI"
+ECHO Script directory: %scriptdir%
+ECHO PMP source directory: %pmpsrcdir%
 
 :: relative paths and filenames
 SET bin_dir_from_src=x64-windows-release-bin
@@ -44,7 +90,6 @@ SET libraries_bin_dir_from_vcpkg_dir=installed\x64-windows\bin
 SET windeployqt_exe_from_vcpkg_dir=installed\x64-windows\tools\Qt6\bin\windeployqt6.exe
 SET zip_staging_dir=x64-windows-archive-staging
 SET zip_root_dir=PMP-win64
-SET zip_file_name=PMP-win64.zip
 
 ECHO ---------------------- Settings ----------------------
 ECHO PMP root directory: %pmpsrcdir%
@@ -85,18 +130,32 @@ IF NOT EXIST "%TOOL_VCPKG_DIR%\vcpkg.exe" (
 
 CD "%pmpsrcdir%"
 
-:: cleanup from previous runs (if necessary)
-IF EXIST "%zip_file_name%" (
-    DEL /q "%zip_file_name%" || GOTO :EOF
-)
+:: cleanup leftovers from previous runs
 IF EXIST "%zip_staging_dir%" (
     RD /q /s "%zip_staging_dir%" || GOTO :EOF
 )
 
-:: create build directory if first time
+:: remove previous build directory if requested
+IF "%clean_build%"=="1" (
+    ECHO Removing previous build directory...
+
+    IF EXIST "%bin_dir_from_src%" (
+        RD /S /Q "%bin_dir_from_src%"
+        IF ERRORLEVEL 1 (
+            ECHO ERROR: Could not remove build directory.
+            EXIT /B 1
+        )
+    )
+)
+
+:: create build directory if it does not exist
 IF NOT EXIST "%bin_dir_from_src%" (
     ECHO Creating build directory...
     MKDIR "%bin_dir_from_src%"
+    IF ERRORLEVEL 1 (
+        ECHO ERROR: Could not create build directory.
+        EXIT /B 1
+    )
 )
 
 :: install PMP dependencies using vcpkg
@@ -121,21 +180,42 @@ IF NOT EXIST "%bin_dir_from_src%\ran_vcpkg_already" (
 
 CD "%pmpsrcdir%"
 
-:: run CMake if it's the first time
-IF NOT EXIST "%bin_dir_from_src%\ran_cmake_already" (
-    ECHO Running CMake...
-    CD "%bin_dir_from_src%"
+:: Configure CMake
+ECHO Running CMake...
+CD /D "%pmpsrcdir%\%bin_dir_from_src%"
 
-    "%CMAKE_BIN_DIR%\cmake.exe" ^
-        -G "%CMAKE_GENERATOR%" ^
-        -D "VCPKG_TARGET_TRIPLET:STRING=x64-windows" ^
-        -D "CMAKE_TOOLCHAIN_FILE:FILEPATH=%TOOL_VCPKG_DIR%\scripts\buildsystems\vcpkg.cmake" ^
-        -D "CMAKE_BUILD_TYPE:STRING=Release" .. || GOTO :EOF
+SET "cmake_version_options=-DPMP_RELEASE_BUILD=%release_build% -DPMP_VERSION_SUFFIX=%version_suffix%"
 
-    ECHO(
+"%CMAKE_BIN_DIR%\cmake.exe" ^
+    -G "%CMAKE_GENERATOR%" ^
+    -D "VCPKG_TARGET_TRIPLET:STRING=x64-windows" ^
+    -D "CMAKE_TOOLCHAIN_FILE:FILEPATH=%TOOL_VCPKG_DIR%\scripts\buildsystems\vcpkg.cmake" ^
+    -D "CMAKE_BUILD_TYPE:STRING=Release" ^
+    %cmake_version_options% ..
 
-    ECHO Hi there. Delete this file if you want to re-run CMake. >ran_cmake_already
+IF ERRORLEVEL 1 (
+    ECHO ERROR: CMake configuration failed.
+    EXIT /B 1
 )
+
+IF NOT EXIST "PMP_VERSION.txt" (
+    ECHO ERROR: PMP_VERSION.txt was not generated.
+    EXIT /B 1
+)
+
+SET /P pmp_version=<PMP_VERSION.txt
+
+IF "%pmp_version%"=="" (
+    ECHO ERROR: PMP_VERSION.txt is empty.
+    EXIT /B 1
+)
+
+SET zip_file_name=PMP-win64-%pmp_version%.zip
+IF EXIST "%zip_file_name%" (
+    DEL /q "%zip_file_name%" || GOTO :EOF
+)
+
+ECHO Building PMP version %pmp_version%
 
 :: run build
 ECHO Building...

@@ -22,9 +22,24 @@ set(PMP_VERSION_MAJOR 0)
 set(PMP_VERSION_MINOR 4)
 set(PMP_VERSION_PATCH 0)
 
-# Optional version suffix, including the leading hyphen.
-# Examples: "", "-dev", "-beta2"
-set(PMP_VERSION_SUFFIX "")
+option(PMP_RELEASE_BUILD "Build an official release" OFF)
+
+if(NOT DEFINED PMP_RELEASE_BUILD)
+    set(PMP_RELEASE_BUILD OFF)
+endif()
+
+if(NOT DEFINED PMP_VERSION_SUFFIX)
+    if(PMP_RELEASE_BUILD)
+        set(PMP_VERSION_SUFFIX "")
+    else()
+        set(PMP_VERSION_SUFFIX "dev")
+    endif()
+endif()
+
+if(NOT PMP_VERSION_SUFFIX STREQUAL "")
+    string(REGEX REPLACE "^-+" "" PMP_VERSION_SUFFIX "${PMP_VERSION_SUFFIX}")
+    set(PMP_VERSION_SUFFIX "-${PMP_VERSION_SUFFIX}")
+endif()
 
 # define branding information
 set(PMP_PRODUCT_NAME "Party Music Player")
@@ -87,6 +102,11 @@ else()
     message(STATUS "Source code not under version control")
 endif()
 
+if(PMP_RELEASE_BUILD)
+    message(STATUS "Official release: YES")
+else()
+    message(STATUS "Official release: no")
+endif()
 message(STATUS "PMP version (full): ${PMP_VERSION_FULL}")
 message(STATUS "PMP version (display): ${PMP_VERSION_DISPLAY}")
 message(STATUS "VCS branch:   ${VCS_BRANCH}")
