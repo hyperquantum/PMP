@@ -96,7 +96,6 @@ SET exe_dir_from_bin_dir=src\Release
 SET libraries_bin_dir_from_vcpkg_dir=installed\x64-windows\bin
 SET windeployqt_exe_from_vcpkg_dir=installed\x64-windows\tools\Qt6\bin\windeployqt6.exe
 SET zip_staging_dir=x64-windows-archive-staging
-SET zip_root_dir=PMP-win64
 
 ECHO ---------------------- Settings ----------------------
 ECHO PMP root directory: %pmpsrcdir%
@@ -217,7 +216,9 @@ IF "%pmp_version%"=="" (
     EXIT /B 1
 )
 
-SET zip_file_name=PMP-win64-%pmp_version%.zip
+SET "zip_file_name=PMP-win64-%pmp_version%.zip"
+SET "zip_root_dir=PMP-win64-%pmp_version%"
+
 IF EXIST "%zip_file_name%" (
     DEL /q "%zip_file_name%" || GOTO :EOF
 )
