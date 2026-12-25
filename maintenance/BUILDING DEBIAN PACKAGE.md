@@ -1,5 +1,9 @@
 # Building Debian Package
 
+Script for creating the deb package: `create-deb-package.sh`.
+
+The script covers steps 2, 3, and 4 below.
+
 ## 1. Install the packaging tools
 
 Install the `dpkg-dev` package if it isn't already present.
