@@ -48,9 +48,9 @@ void printVersion(QTextStream& out)
     const auto programNameVersionBuild =
         QString(VCS_REVISION_LONG).isEmpty()
             ? QString("Party Music Player %1")
-                  .arg(PMP_VERSION_DISPLAY)
+                  .arg(PMP_VERSION_FULL)
             : QString("Party Music Player %1 build %2 (%3)")
-                  .arg(PMP_VERSION_DISPLAY,
+                  .arg(PMP_VERSION_FULL,
                        VCS_REVISION_LONG,
                        VCS_BRANCH);
 
@@ -88,7 +88,7 @@ int main(int argc, char *argv[])
     QCoreApplication a(argc, argv);
 
     QCoreApplication::setApplicationName("Party Music Player - Hash tool");
-    QCoreApplication::setApplicationVersion(PMP_VERSION_DISPLAY);
+    QCoreApplication::setApplicationVersion(PMP_VERSION_FULL);
     QCoreApplication::setOrganizationName(PMP_ORGANIZATION_NAME);
     QCoreApplication::setOrganizationDomain(PMP_ORGANIZATION_DOMAIN);
 

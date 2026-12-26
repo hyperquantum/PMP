@@ -105,7 +105,7 @@ namespace PMP::Server
          * argument. Of course, the greeting could also be changed to something completely
          * different from "Welcome!", in which case the space at the end will no longer be
          * needed. */
-        sendTextCommand("PMP " PMP_VERSION_DISPLAY " Welcome! ");
+        sendTextCommand("PMP " PMP_VERSION_FULL " Welcome! ");
     }
 
     ClientConnection::~ClientConnection()

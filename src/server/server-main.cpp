@@ -174,7 +174,7 @@ int main(int argc, char* argv[])
     QCoreApplication app(argc, argv);
 
     QCoreApplication::setApplicationName("Party Music Player - Server");
-    QCoreApplication::setApplicationVersion(PMP_VERSION_DISPLAY);
+    QCoreApplication::setApplicationVersion(PMP_VERSION_FULL);
     QCoreApplication::setOrganizationName(PMP_ORGANIZATION_NAME);
     QCoreApplication::setOrganizationDomain(PMP_ORGANIZATION_DOMAIN);
 
@@ -200,9 +200,9 @@ static int runServer(QCoreApplication& app, bool doIndexation)
     const auto programNameVersionBuild =
         QString(VCS_REVISION_LONG).isEmpty()
             ? QString("Party Music Player %1")
-                .arg(PMP_VERSION_DISPLAY)
+                .arg(PMP_VERSION_FULL)
             : QString("Party Music Player %1 build %2 (%3)")
-                .arg(PMP_VERSION_DISPLAY,
+                .arg(PMP_VERSION_FULL,
                      VCS_REVISION_LONG,
                      VCS_BRANCH);
 

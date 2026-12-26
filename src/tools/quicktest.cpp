@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2018-2025, Kevin André <hyperquantum@gmail.com>
+    Copyright (C) 2018-2026, Kevin André <hyperquantum@gmail.com>
 
     This file is part of PMP (Party Music Player).
 
@@ -72,7 +72,7 @@ int main(int argc, char* argv[])
     QCoreApplication app(argc, argv);
 
     QCoreApplication::setApplicationName("Party Music Player - Simple test program");
-    QCoreApplication::setApplicationVersion(PMP_VERSION_DISPLAY);
+    QCoreApplication::setApplicationVersion(PMP_VERSION_FULL);
     QCoreApplication::setOrganizationName(PMP_ORGANIZATION_NAME);
     QCoreApplication::setOrganizationDomain(PMP_ORGANIZATION_DOMAIN);
 

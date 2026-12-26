@@ -60,12 +60,6 @@ set(
     "${PMP_VERSION_MAJORMINORPATCH}${PMP_VERSION_SUFFIX}"
 )
 
-if(${PMP_VERSION_PATCH} EQUAL "0")
-    set(PMP_VERSION_DISPLAY "${PMP_VERSION_MAJOR}.${PMP_VERSION_MINOR}")
-else()
-    set(PMP_VERSION_DISPLAY "${PMP_VERSION_MAJORMINORPATCH}")
-endif()
-
 set(VCS_BRANCH "")
 set(VCS_REVISION_LONG "")
 
@@ -108,6 +102,5 @@ else()
     message(STATUS "Official release: no")
 endif()
 message(STATUS "PMP version (full): ${PMP_VERSION_FULL}")
-message(STATUS "PMP version (display): ${PMP_VERSION_DISPLAY}")
 message(STATUS "VCS branch:   ${VCS_BRANCH}")
 message(STATUS "VCS revision: ${VCS_REVISION_LONG}")

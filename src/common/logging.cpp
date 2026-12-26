@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2016-2024, Kevin Andre <hyperquantum@gmail.com>
+    Copyright (C) 2016-2026, Kevin André <hyperquantum@gmail.com>
 
     This file is part of PMP (Party Music Player).
 
@@ -234,9 +234,9 @@ namespace PMP
         const auto programNameVersionBuild =
             QString(VCS_REVISION_LONG).isEmpty()
                 ? QString("Party Music Player %1")
-                    .arg(PMP_VERSION_DISPLAY)
+                    .arg(PMP_VERSION_FULL)
                 : QString("Party Music Player %1 build %2 (%3)")
-                    .arg(PMP_VERSION_DISPLAY,
+                    .arg(PMP_VERSION_FULL,
                          VCS_REVISION_LONG,
                          VCS_BRANCH);
 

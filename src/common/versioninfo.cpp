@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2024, Kevin Andre <hyperquantum@gmail.com>
+    Copyright (C) 2024-2026, Kevin André <hyperquantum@gmail.com>
 
     This file is part of PMP (Party Music Player).
 
@@ -27,7 +27,7 @@ namespace PMP
     {
         VersionInfo info;
         info.programName = PMP_PRODUCT_NAME;
-        info.versionForDisplay = PMP_VERSION_DISPLAY;
+        info.versionForDisplay = PMP_VERSION_FULL;
         info.vcsBuild = VCS_REVISION_LONG;
         info.vcsBranch = VCS_BRANCH;
 
