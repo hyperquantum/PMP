@@ -87,8 +87,6 @@ IF "%version_suffix_specified%"=="0" IF "%release_build%"=="OFF" (
 
 :: determine PMP source directory
 FOR %%I IN ("%scriptdir%..") DO SET "pmpsrcdir=%%~fI"
-ECHO Script directory: %scriptdir%
-ECHO PMP source directory: %pmpsrcdir%
 
 :: relative paths and filenames
 SET bin_dir_from_src=x64-windows-release-bin
