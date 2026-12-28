@@ -27,6 +27,10 @@ option(PMP_BUILD_DEB_PACKAGE
     "Enable creation of a Debian package"
     OFF
 )
+option(PMP_DEBIAN_PRERELEASE
+    "Build a Debian prerelease package"
+    OFF
+)
 
 set(CMAKE_INSTALL_DOCDIR
     "${CMAKE_INSTALL_DATAROOTDIR}/doc/pmp"
@@ -105,9 +109,32 @@ if(PMP_BUILD_DEB_PACKAGE)
 
     # CPack configuration
     set(CPACK_GENERATOR "DEB")
-
     set(CPACK_PACKAGE_NAME "pmp")
-    set(CPACK_PACKAGE_VERSION "${PMP_VERSION_MAJORMINORPATCH}")
+
+    if(PMP_VERSION_SUFFIX STREQUAL "")
+        if(PMP_DEBIAN_PRERELEASE)
+            message(FATAL_ERROR
+                "PMP_DEBIAN_PRERELEASE requires a non-empty PMP_VERSION_SUFFIX"
+            )
+        endif()
+
+        set(CPACK_PACKAGE_VERSION "${PMP_VERSION_MAJORMINORPATCH}")
+    else()
+        string(REGEX REPLACE "^-+" "" PMP_DEBIAN_SUFFIX
+            "${PMP_VERSION_SUFFIX}"
+        )
+
+        if(PMP_DEBIAN_PRERELEASE)
+            set(PMP_DEBIAN_VERSION_SEPARATOR "~")
+        else()
+            set(PMP_DEBIAN_VERSION_SEPARATOR "-")
+        endif()
+
+        set(CPACK_PACKAGE_VERSION
+            "${PMP_VERSION_MAJORMINORPATCH}${PMP_DEBIAN_VERSION_SEPARATOR}${PMP_DEBIAN_SUFFIX}"
+        )
+    endif()
+
     set(CPACK_PACKAGE_CONTACT "Kevin André <hyperquantum@gmail.com>")
     set(CPACK_PACKAGE_VENDOR "Kevin André")
     set(CPACK_PACKAGE_DESCRIPTION_SUMMARY

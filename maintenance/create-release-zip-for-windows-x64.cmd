@@ -9,8 +9,13 @@
 ::    -clean                    Clean up from previous runs first
 ::    -release                  For official releases
 ::    -suffix name_of_suffix    Add version suffix; e.g. "dev" or "beta2"
+::    -prerelease               Does nothing yet; requires a version suffix
 ::
 :: The version suffix will be prepended with a dash automatically.
+::
+:: The -prerelease option does nothing for a release intended for Windows;
+:: it is here only for compatibility with the Debian packaging script.
+:: Specifying -prerelease will require specifying a version suffix.
 ::
 :: PREREQUISITES:
 ::  - CMake installed
@@ -32,12 +37,6 @@ SET TOOL_VCPKG_DIR=C:\src\vcpkg
 :: CMake Generator
 SET CMAKE_GENERATOR=Visual Studio 17 2022
 
-ECHO(
-ECHO #                                    #
-ECHO #   x64-windows PMP release script   #
-ECHO #                                    #
-ECHO(
-
 :: Capture script directory
 SET "scriptdir=%~dp0"
 
@@ -46,6 +45,7 @@ SET clean_build=0
 SET "release_build=OFF"
 SET "version_suffix="
 SET "version_suffix_specified=0"
+SET prerelease_build=0
 
 :: Parse command-line arguments
 :PARSE_ARGS
@@ -54,6 +54,7 @@ IF "%~1"=="" GOTO :ARGS_DONE
 IF /I "%~1"=="-clean" GOTO :ARG_CLEAN
 IF /I "%~1"=="-release" GOTO :ARG_RELEASE
 IF /I "%~1"=="-suffix" GOTO :ARG_SUFFIX
+IF /I "%~1"=="-prerelease" GOTO :ARG_PRERELEASE
 
 ECHO ERROR: Unknown argument: %~1
 EXIT /B 1
@@ -79,7 +80,17 @@ SET "version_suffix_specified=1"
 SHIFT
 GOTO :PARSE_ARGS
 
+:ARG_PRERELEASE
+SET prerelease_build=1
+SHIFT
+GOTO :PARSE_ARGS
+
 :ARGS_DONE
+
+IF "%prerelease_build%"=="1" IF "%version_suffix_specified%"=="0" (
+    ECHO ERROR: -prerelease requires -suffix with a non-empty value.
+    EXIT /B 1
+)
 
 IF "%version_suffix_specified%"=="0" IF "%release_build%"=="OFF" (
     SET "version_suffix=dev"
@@ -95,6 +106,11 @@ SET libraries_bin_dir_from_vcpkg_dir=installed\x64-windows\bin
 SET windeployqt_exe_from_vcpkg_dir=installed\x64-windows\tools\Qt6\bin\windeployqt6.exe
 SET zip_staging_dir=x64-windows-archive-staging
 
+ECHO(
+ECHO #                                    #
+ECHO #   x64-windows PMP release script   #
+ECHO #                                    #
+ECHO(
 ECHO ---------------------- Settings ----------------------
 ECHO PMP root directory: %pmpsrcdir%
 ECHO CMake directory:    %CMAKE_BIN_DIR%
@@ -164,6 +180,7 @@ IF NOT EXIST "%bin_dir_from_src%" (
 
 :: install PMP dependencies using vcpkg
 IF NOT EXIST "%bin_dir_from_src%\ran_vcpkg_already" (
+    ECHO(
     ECHO Running vcpkg to install PMP dependencies...
 
     CD "%TOOL_VCPKG_DIR%"
@@ -185,17 +202,18 @@ IF NOT EXIST "%bin_dir_from_src%\ran_vcpkg_already" (
 CD "%pmpsrcdir%"
 
 :: Configure CMake
+ECHO(
 ECHO Running CMake...
 CD /D "%pmpsrcdir%\%bin_dir_from_src%"
 
-SET "cmake_version_options=-DPMP_RELEASE_BUILD=%release_build% -DPMP_VERSION_SUFFIX=%version_suffix%"
-
 "%CMAKE_BIN_DIR%\cmake.exe" ^
+    -S "%pmpsrcdir%" -B . ^
     -G "%CMAKE_GENERATOR%" ^
     -D "VCPKG_TARGET_TRIPLET:STRING=x64-windows" ^
     -D "CMAKE_TOOLCHAIN_FILE:FILEPATH=%TOOL_VCPKG_DIR%\scripts\buildsystems\vcpkg.cmake" ^
     -D "CMAKE_BUILD_TYPE:STRING=Release" ^
-    %cmake_version_options% ..
+    -DPMP_RELEASE_BUILD=%release_build% ^
+    -DPMP_VERSION_SUFFIX=%version_suffix%"
 
 IF ERRORLEVEL 1 (
     ECHO ERROR: CMake configuration failed.

@@ -1,8 +1,4 @@
-# Building Debian Package
-
-Script for creating the deb package: `create-deb-package.sh`.
-
-The script covers steps 2, 3, and 4 below.
+# Building a deb package for Debian
 
 ## 1. Install the packaging tools
 
@@ -12,37 +8,49 @@ Install the `dpkg-dev` package if it isn't already present.
 sudo apt install dpkg-dev
 ```
 
-## 2. Configure the packaging build
+## 2. Run the packaging script
 
-From the PMP source directory:
+The script `create-deb-package.sh` builds PMP and creates a Debian
+package file. It also handles version suffixes. That's why the manual
+CMake and CPack steps are no longer in this how-to file. You should run
+the script instead.
 
-```
-cmake -S . -B bin-deb \
-    -DPMP_BUILD_DEB_PACKAGE=ON \
-    -DCMAKE_BUILD_TYPE=Release
-```
-
-## 3. Compile PMP
+Creating an official release:
 
 ```
-cmake --build bin-deb -j4
+./create-deb-package.sh -clean -release
 ```
 
-## 4. Create the Debian package
+Creating an official prerelease (beta, rc, etc.):
 
 ```
-cd bin-deb
-cpack -G DEB
+./create-deb-package.sh -clean -release -prerelease -suffix beta2
 ```
 
-## 5. Inspect the package
+Creating a development version:
+
+```
+./create-deb-package.sh -suffix dev
+```
+
+OR with `-prerelease` for changing version ordering:
+
+```
+./create-deb-package.sh -suffix dev -prerelease
+```
+
+The `-prerelease` option triggers the use of "~" instead of "-" in the
+version suffix of the Debian package, so prerelease versions are sorted
+before real releases.
+
+## 3. Inspect the package
 
 ```
 dpkg-deb --info <package_file>
 dpkg-deb --contents <package_file>
 ```
 
-## 6. Optional: installing and testing the package
+## 4. Optional: installing and testing the package
 
 From the `bin-deb` directory:
 
