@@ -39,9 +39,13 @@ OR with `-prerelease` for changing version ordering:
 ./create-deb-package.sh -suffix dev -prerelease
 ```
 
+If `-release` is not specified and no version suffix is specified, then
+`dev` will be used.
+
 The `-prerelease` option triggers the use of "~" instead of "-" in the
 version suffix of the Debian package, so prerelease versions are sorted
-before real releases.
+before real releases. When using `-prerelease`, specifying a version
+suffix with `-suffix` is mandatory.
 
 ## 3. Inspect the package
 
