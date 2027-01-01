@@ -1,37 +1,53 @@
-# Release procedure
+# Release Procedure
 
-## 1. Preparation
+## 1. During development
 
-- make sure all important features are done
-- make sure no high priority bugs are left
-- fix all build warnings (including GitHub build)
+- test regularly
+  - server
+  - desktop client
+  - command-line client
+  - latest client with older server
+  - latest server with older client
+- fix build warnings (CI build, deprecations etc.)
+- keep changelog up to date
+
+## 2. Preparation
+
 - create screenshot(s)
-- complete the changelog
-- rewrite and clean up things in the changelog
-
-## 2. Testing
-
-- extensive testing of the server
-- test all clients
-- test the latest client with older server versions
-- test the latest server with older client versions
-- test the script for creating a release with a complete build from scratch
+- finalize changelog
+- test release scripts
 
 ## 3. Release
 
 ### 1. Create release commit
-  * update README
-    * point to new screenshot
-    * update features list
-  * update CHANGELOG: replace "unreleased" with the version number and the date
-  * update PMPVersion.cmake: adjust version numbers
+
+* update README.md
+  * point to new screenshot
+  * update features list
+* update CHANGELOG: replace "unreleased" with the version number and the date
+* update PMPVersion.cmake: adjust version numbers if necessary
+
 ### 2. Add release tag to that commit
-### 3. Run release script on that tagged commit
-### 4. Create release in GitHub: add changelog and binaries
-  * title: PMP x.y.z
-  * copy changelog information from CHANGELOG.md
-  * add binaries (zip file) created by the release script
+
+* tag name: "v" followed by version
+
+### 3. Build release based on that tagged commit
+
+* Create [ZIP file for Windows](./BUILDING%20WINDOWS%20BINARIES.md)
+* Create [Debian package](./BUILDING%20DEBIAN%20PACKAGE.md)
+
+### 4. Create release in GitHub
+
+* title: PMP x.y.z
+* copy changelog information from CHANGELOG.md
+* add assets:
+  * ZIP file for Windows
+  * Debian package
+
 ### 5. Create next-version commit
-  * add placeholders for unreleased changes
+
+* add placeholders for unreleased changes
+
 ### 6. Update downloads section on the website
+
 ### 7. Announce the release
