@@ -1,4 +1,4 @@
-# Copyright (C) 2016-2026, Kevin André <hyperquantum@gmail.com>
+# Copyright (C) 2016-2027, Kevin André <hyperquantum@gmail.com>
 #
 # This file is part of PMP (Party Music Player).
 #
@@ -47,7 +47,7 @@ set(PMP_ORGANIZATION_NAME "Party Music Player")
 set(PMP_ORGANIZATION_DOMAIN "hyperquantum.be")
 set(PMP_WEBSITE "http://hyperquantum.be/pmp")
 set(PMP_BUGREPORT_LOCATION "https://github.com/hyperquantum/PMP/issues")
-set(PMP_COPYRIGHT_YEARS "2014-2026")
+set(PMP_COPYRIGHT_YEARS "2014-2027")
 
 # create derived variables
 
